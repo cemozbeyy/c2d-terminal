@@ -130,7 +130,8 @@ runs. It makes model calls on your own account only after you type `SPEND` at it
 - Token Saver reads only usage metadata from local transcripts, on demand.
 
 Update checks (signed builds only): once a day the app fetches `https://c2dterminal.com/appcast.xml` to compare
-version numbers and shows a window when a newer version exists. Nothing else is sent. Turn it off in Settings
+version numbers and shows a window when a newer version exists. The request carries the app name and version in its
+user agent; no system profile or identifier is sent. Turn it off in Settings
 ("Automatically check for updates"); C2D Terminal → Check for Updates… still works on demand.
 
 ## Download
