@@ -364,11 +364,15 @@ struct IncomingPlaceholderView: View {
 
 struct SettingsPlaceholderView: View {
     @Environment(AppModel.self) private var model
+    @State private var autoUpdates = AppUpdater.shared.automaticallyChecks
     var body: some View {
         @Bindable var model = model
         VStack(alignment: .leading, spacing: 12) {
             Text("Settings").font(.title2)
             Toggle("Developer Mode — show process ids, session ids and paths", isOn: $model.developerMode).clickCursor()
+            Toggle("Automatically check for updates (once a day)", isOn: $autoUpdates).clickCursor()
+                .disabled(!AppUpdater.shared.isRunning)
+                .onChange(of: autoUpdates) { _, on in AppUpdater.shared.automaticallyChecks = on }
             Text("Appearance, shortcuts, terminal defaults and privacy controls arrive with their features. Only settings that work today are listed here.")
                 .font(.caption).foregroundStyle(Theme.textSecondary)
         }

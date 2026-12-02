@@ -34,8 +34,9 @@ targets:
       properties:
         SUFeedURL: $(C2D_UPDATE_FEED_URL)
         SUPublicEDKey: $(C2D_SPARKLE_PUBLIC_KEY)
-        # No SUEnableAutomaticChecks here on purpose: absent → Sparkle asks the user once (second launch) before any
-        # scheduled check; set → silent automatic checks, which the privacy stance (README) rules out.
+        # Owner decision 2026-12-02: check automatically (daily) by default and show Sparkle's update window, instead of
+        # asking first. Users turn it off in Settings; Sparkle stores that choice, which overrides this default.
+        SUEnableAutomaticChecks: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: works.c2d.terminal
@@ -44,7 +45,7 @@ targets:
         # it (C2D_SPARKLE_PUBLIC_KEY=…); without it Sparkle refuses updates, which is the correct unsigned behaviour.
         C2D_UPDATE_FEED_URL: https://c2dterminal.com/appcast.xml
         C2D_SPARKLE_PUBLIC_KEY: ""
-        MARKETING_VERSION: "0.1.1"
+        MARKETING_VERSION: "0.1.2"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
