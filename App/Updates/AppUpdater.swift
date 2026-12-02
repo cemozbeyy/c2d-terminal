@@ -26,6 +26,12 @@ final class AppUpdater: NSObject, SPUUpdaterDelegate {
 
     var canCheckForUpdates: Bool { startError == nil && controller.updater.canCheckForUpdates }
     func checkForUpdates() { controller.checkForUpdates(nil) }
+    var isRunning: Bool { startError == nil }
+    /// Daily background check that opens Sparkle's update window when a newer version exists (Settings toggle).
+    var automaticallyChecks: Bool {
+        get { isRunning && controller.updater.automaticallyChecksForUpdates }
+        set { if isRunning { controller.updater.automaticallyChecksForUpdates = newValue } }
+    }
 
     /// One line for `-c2dSparkleCheck` / diagnostics: did the updater start, where does it look, which version is it.
     var statusLine: String {

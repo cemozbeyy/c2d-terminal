@@ -124,13 +124,14 @@ runs. It makes model calls on your own account only after you type `SPEND` at it
 ## Privacy
 
 - There is no C2D server or account, and the app makes no network requests of its own, apart from the
-  optional update check below.
+  update check below.
 - Agents run with your own provider accounts and settings. C2D never injects credentials and does
   not change Claude Code's configuration.
 - Token Saver reads only usage metadata from local transcripts, on demand.
 
-Update checks (signed builds only): when you allow them, the app fetches `https://c2dterminal.com/appcast.xml`
-to compare version numbers. Nothing else is sent; the check can be declined or turned off.
+Update checks (signed builds only): once a day the app fetches `https://c2dterminal.com/appcast.xml` to compare
+version numbers and shows a window when a newer version exists. Nothing else is sent. Turn it off in Settings
+("Automatically check for updates"); C2D Terminal → Check for Updates… still works on demand.
 
 ## Download
 
