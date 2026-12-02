@@ -37,6 +37,8 @@ targets:
         # Owner decision 2026-12-02: check automatically (daily) by default and show Sparkle's update window, instead of
         # asking first. Users turn it off in Settings; Sparkle stores that choice, which overrides this default.
         SUEnableAutomaticChecks: true
+        # Menu bar shows CFBundleName; without this it reads "C2DTerminal" while docs and the site say "C2D Terminal".
+        CFBundleName: C2D Terminal
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: works.c2d.terminal
