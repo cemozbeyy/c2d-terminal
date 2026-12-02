@@ -1,0 +1,16 @@
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>C2DTerminal</title>
+        <item>
+            <title>0.1.0</title>
+            <pubDate>Wed, 02 Dec 2026 18:30:54 +0300</pubDate>
+            <link>https://c2dterminal.com/changelog</link>
+            <sparkle:version>117</sparkle:version>
+            <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://github.com/cemozbeyy/c2d-terminal/releases/download/v0.1.0/C2DTerminal-0.1.0.zip" length="4599530" type="application/octet-stream" sparkle:edSignature="sjZ85JNDX92U3/G4UEKuwBDuhykghbE5UXI+PkBaPg7+f1sjqWJ6wb5XUt1PoZRqui3t7tP7Mrz0pbBCf8WWAw=="/>
+        </item>
+    </channel>
+</rss>
