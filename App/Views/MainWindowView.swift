@@ -75,7 +75,7 @@ struct NavigationRail: View {
     var body: some View {
         VStack(spacing: 4) {
             IconTile(symbol: "terminal.fill", tint: Theme.accent, size: 30).padding(.vertical, 10).accessibilityLabel("C2D Terminal")
-            ForEach(Destination.allCases) { d in
+            ForEach(Destination.allCases.filter { $0 != .tasks }) { d in   // Tasks screen is being redesigned; tasks stay available as a workspace panel
                 let enabled = (d != .workspace && d != .sourceControl) || hasWorkspace
                 let selected = destination == d
                 Button { onSelect(d) } label: {
