@@ -124,7 +124,7 @@ struct AgentLaunchSheet: View {
                     Label("\(others.count) other agent session(s) already run in this directory. They share one mutable working tree; a worktree keeps them apart.", systemImage: "exclamationmark.triangle")
                         .font(.caption).foregroundStyle(Theme.warning)
                 }
-                Text("The agent runs with your user's full permissions and its own approval prompts inside the terminal. C2D does not sandbox it (Bible Part 7 §24).")
+                Text("The agent runs with your user's full permissions and its own approval prompts inside the terminal. C2D does not sandbox it.")
                     .font(.caption).foregroundStyle(Theme.textSecondary)
             }
             if let t = linkedTask {

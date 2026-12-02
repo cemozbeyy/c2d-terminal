@@ -232,7 +232,7 @@ struct GitPanelView: View {
                 }
             }
             .listStyle(.inset)
-            Text("Worktrees share repository data and are not a security sandbox (Bible Part 6 §14.2).").font(Theme.Typography.micro).foregroundStyle(Theme.textSecondary).padding(6)
+            Text("Worktrees share repository data and are not a security sandbox.").font(Theme.Typography.micro).foregroundStyle(Theme.textSecondary).padding(6)
         }
     }
 
