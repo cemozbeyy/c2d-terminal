@@ -69,7 +69,7 @@ done
 [[ "$(plutil -extract CFBundleVersion raw -o - "$APP/Contents/Info.plist")" == "$BUILD" ]] || { echo "CFBundleVersion != $BUILD" >&2; exit 1; }
 codesign --verify --deep --strict --verbose=1 "$APP" 2>&1 | sed 's/^/  /'
 codesign -dv --verbose=1 "$APP" 2>&1 | grep -E "Identifier=|TeamIdentifier|flags=" | sed 's/^/  /'
-ENT=$(codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -p - 2>/dev/null | grep -oE '"[a-z.-]+" => ' | tr -d '" =>' | paste -sd, -)
+ENT=$(codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -p - 2>/dev/null | grep -oE '"[a-z.-]+" => ' | tr -d '" =>' | paste -sd, - || true)   # signed build has no entitlements: grep finds none
 echo "  entitlements: ${ENT:-none}"
 if [[ $SIGNED == 1 && $ENT == *disable-library-validation* ]]; then echo "signed build must not disable library validation" >&2; exit 1; fi
 FLAGS=$(codesign -dv "$APP" 2>&1 | grep "flags=" || true)   # no grep -q here: with pipefail its early exit fails the pipe
