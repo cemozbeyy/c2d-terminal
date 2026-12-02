@@ -3,27 +3,18 @@
     <channel>
         <title>C2DTerminal</title>
         <item>
-            <title>0.1.1</title>
-            <pubDate>Wed, 02 Dec 2026 19:30:16 +0300</pubDate>
+            <title>0.1.2</title>
+            <pubDate>Wed, 02 Dec 2026 19:49:12 +0300</pubDate>
             <link>https://c2dterminal.com/changelog</link>
-            <sparkle:version>131</sparkle:version>
-            <sparkle:shortVersionString>0.1.1</sparkle:shortVersionString>
+            <sparkle:version>139</sparkle:version>
+            <sparkle:shortVersionString>0.1.2</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/cemozbeyy/c2d-terminal/releases/download/v0.1.1/C2DTerminal-0.1.1.zip" length="4599396" type="application/octet-stream" sparkle:edSignature="+IWdOGfagEC+UaPRtGKnSt23p8oIRNdoQTaDumUJ2faXlhTVhoI/YYlVZY/bGAYiZ6Rf6BRoIBaMO2kl26VcCg=="/>
+            <enclosure url="https://github.com/cemozbeyy/c2d-terminal/releases/download/v0.1.2/C2DTerminal-0.1.2.zip" length="4600430" type="application/octet-stream" sparkle:edSignature="xb7dsnikE+EG2Gj4t/tAaVSVJndzV6zb2hvM2qg4E2j8Q0YTMwjDJpHTOGqpyTfLRQLT6m3vF4iZQAoSdkADCg=="/>
             <sparkle:deltas>
-                <enclosure url="https://github.com/cemozbeyy/c2d-terminal/releases/download/v0.1.1/C2DTerminal131-117.delta" sparkle:deltaFrom="117" length="167586" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="dSdJnz3w73hPto4rlHaGER0+4iTHNK3S2SSDG7UX811YGxOnRV/Fst4p77u9sT7D1YS5hlJ2MGotsM6a+lAqDw=="/>
+                <enclosure url="https://github.com/cemozbeyy/c2d-terminal/releases/download/v0.1.2/C2DTerminal139-131.delta" sparkle:deltaFrom="131" length="230918" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="9eP/745XWITwA7cjgtRLx9xTZIV9qNoNftpQrxrkAMISZKHiMTsmSUPJJATmSKqkOJWzkuSnyKMkdZKquZ2CCQ=="/>
+                <enclosure url="https://github.com/cemozbeyy/c2d-terminal/releases/download/v0.1.2/C2DTerminal139-117.delta" sparkle:deltaFrom="117" length="252126" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="bYcCa3geNvxfw+YiRNYI0DYR4Z9UCTEFado0Gb12kPXkhLaMPIrX+43XanTlcU1AYrnNtd3YCVi11ODGAOkUBQ=="/>
             </sparkle:deltas>
-        </item>
-        <item>
-            <title>0.1.0</title>
-            <pubDate>Wed, 02 Dec 2026 18:30:54 +0300</pubDate>
-            <link>https://c2dterminal.com/changelog</link>
-            <sparkle:version>117</sparkle:version>
-            <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/cemozbeyy/c2d-terminal/releases/download/v0.1.0/C2DTerminal-0.1.0.zip" length="4599530" type="application/octet-stream" sparkle:edSignature="sjZ85JNDX92U3/G4UEKuwBDuhykghbE5UXI+PkBaPg7+f1sjqWJ6wb5XUt1PoZRqui3t7tP7Mrz0pbBCf8WWAw=="/>
         </item>
     </channel>
 </rss>
