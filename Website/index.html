@@ -131,7 +131,7 @@
      "name": "Is there a download?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Not yet. C2D Terminal has no signed or notarized build, so today you build it from source with Xcode and XcodeGen. The install guide takes you through it."
+      "text": "Yes. C2D Terminal 0.1.0 is a signed and notarized download for Apple Silicon Macs on macOS 15 or later. Open the disk image and drag the app to Applications; updates arrive in the app."
      }
     },
     {
@@ -475,7 +475,7 @@ footer a:hover{color:var(--cream)}
     <details><summary>Is it a real terminal or a chat window?</summary><p>A real terminal. In C2D Terminal every shell and agent runs in a genuine PTY with your own shell config and PATH.</p></details>
     <details><summary>Does my code leave my Mac?</summary><p>Not to C2D. C2D Terminal has no server and no account. Agents talk to the provider you set up, with your own access, and you're responsible for those charges.</p></details>
     <details><summary>Will an agent commit or push for me?</summary><p>C2D Terminal never commits, pushes, pulls or discards on its own: those are buttons you press. Claude Code itself follows its own permission settings, so add an ask or deny rule for git commit and git push if you want it to stop and check with you first. The <a href="/guides/review-claude-code-changes-before-commit">review guide</a> shows how.</p></details>
-    <details><summary>Is there a download?</summary><p>Not yet. C2D Terminal has no signed or notarized build, so today you build it from source with Xcode and XcodeGen. The <a href="/install">install guide</a> takes you through it.</p></details>
+    <details><summary>Is there a download?</summary><p>Yes. C2D Terminal 0.1.0 is a signed and notarized download for Apple Silicon Macs on macOS 15 or later. Get it from the <a href="/install">install page</a>; updates arrive in the app.</p></details>
     <details><summary>How much does it cost?</summary><p>C2D Terminal is free and open source: terminal, editor, Git and agents. If a paid tier ever comes, it will never lock core features. Claude Code itself needs an Anthropic account with a paid plan or API access.</p></details>
     <details><summary>How is this different from iTerm2 or Warp?</summary><p>Those are terminal emulators. C2D Terminal is a workspace: real PTY terminals plus an editor, a Git panel and a dedicated place for Claude Code sessions, all in one native macOS window. Keep your favorite terminal for everything else.</p></details>
     <details><summary>Does it work with Codex or other agents?</summary><p>Claude Code is the agent verified in C2D Terminal today. A Codex launcher exists but is not verified yet, and other CLI agents can join through adapters as they are tested.</p></details>
@@ -491,7 +491,7 @@ footer a:hover{color:var(--cream)}
 cd c2d-terminal
 ./Scripts/run-debug.sh</code></pre></div>
     <a class="pill rv" href="/install" style="margin-top:8px">Read the install guide</a>
-    <p class="rv" style="color:#a39890;font-size:14px;font-weight:600">Apple Silicon · macOS 15 or later · No signed download yet: you build it with Xcode</p>
+    <p class="rv" style="color:#a39890;font-size:14px;font-weight:600">Apple Silicon · macOS 15 or later · Signed and notarized</p>
     <p class="rv" style="color:#c8bfb6;font-size:15px;font-weight:700">Not ready to build? <a href="https://github.com/cemozbeyy/c2d-terminal" style="text-decoration:underline">Watch the repo for releases</a> (Watch → Custom → Releases) to hear when the signed build ships.</p>
     <footer><span>© 2026 C2D Works · C2D Terminal is an independent project, not affiliated with Anthropic.</span><span><a href="/guides">Guides</a> · <a href="/install">Install</a> · <a href="/changelog">Changelog</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/cemozbeyy/c2d-terminal">GitHub</a></span></footer>
   </div>

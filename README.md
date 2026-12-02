@@ -44,8 +44,8 @@ https://github.com/user-attachments/assets/faf51b06-3f14-49f6-a3ef-1ebacfdd79eb
     <td width="33%" valign="top">
       <img src=".github/readme/icon-early.png" alt="" width="40"><br>
       <b>Early stage</b><br>
-      Usable day to day, but there are no signed or notarized builds yet.<br>
-      <a href="#build-and-run">Build from source →</a>
+      Usable day to day. Signed, notarized download with in-app updates.<br>
+      <a href="https://c2dterminal.com/install">Download →</a>
     </td>
   </tr>
 </table>
@@ -212,7 +212,7 @@ Website/             Landing page (c2dterminal.com), screenshots and the demo vi
 
 ## Known limitations
 
-- No signed, notarized or auto-updating builds yet.
+- Apple Silicon only (no Intel build).
 - Claude Code is the only verified agent. A Codex launcher exists but is unverified.
 - No VoiceOver audit yet.
 
