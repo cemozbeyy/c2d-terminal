@@ -69,7 +69,7 @@ enum CommandCatalog {
                 out.append(PaletteCommand(id: "restore-\(id.rawValue)", kind: .panel, title: "Show panel: \(title)", subtitle: "hidden", symbol: "eye") { ws.restore(id); model.destination = .workspace })
             }
             for t in ws.tasks.tasks {
-                out.append(PaletteCommand(id: "task-\(t.id)", kind: .task, title: t.title, subtitle: "Task · \(t.status.rawValue)", symbol: "checklist") { model.destination = .tasks; Task { await ws.tasks.select(t) } })
+                out.append(PaletteCommand(id: "task-\(t.id)", kind: .task, title: t.title, subtitle: "Task · \(t.status.rawValue)", symbol: "checklist") { model.destination = .workspace; Task { await ws.tasks.select(t) } })
             }
             if ws.git.isAvailable {
                 for b in ws.git.branches where !b.isCurrent {

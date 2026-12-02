@@ -94,7 +94,7 @@ A calmer, more connected way to work with code and AI agents.
 - **Layouts.** Dockable, splittable panels saved per project, layout presets, several projects open
   as pages, and terminal windows with native tabs and split panes.
 - **Tasks.** A per-project task list with dependencies; a task can be handed to an agent at launch.
-  The Tasks screen is being redesigned in 0.1.0 and shows a placeholder for now.
+  Open it as a panel in the workspace; the separate Tasks screen is being redesigned.
 - **Command palette** (⌘K / ⌘P), four built-in themes including a light one, and a diagnostics
   export that redacts secrets and your username.
 - **Buddy.** A small desktop companion you can summon from the sidebar. Purely decorative: no chat,
