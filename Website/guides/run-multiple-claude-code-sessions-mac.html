@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Run Multiple Claude Code Sessions on a Mac | C2D Terminal</title>
-<meta name="description" content="Run several Claude Code sessions in parallel without edits colliding: one git worktree per session, how to resume them, and how to keep track.">
+<meta name="description" content="Run several Claude Code sessions on a Mac without edits colliding: one git worktree per session, resuming them, and using a work and a personal Claude account side by side.">
 <link rel="canonical" href="https://c2dterminal.com/guides/run-multiple-claude-code-sessions-mac">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -14,7 +14,7 @@
 <meta property="og:site_name" content="C2D Terminal">
 <meta property="og:url" content="https://c2dterminal.com/guides/run-multiple-claude-code-sessions-mac">
 <meta property="og:title" content="Run Multiple Claude Code Sessions on a Mac | C2D Terminal">
-<meta property="og:description" content="Run several Claude Code sessions in parallel without edits colliding: one git worktree per session, how to resume them, and how to keep track.">
+<meta property="og:description" content="Run several Claude Code sessions on a Mac without edits colliding: one git worktree per session, resuming them, and using a work and a personal Claude account side by side.">
 <meta property="og:image" content="https://c2dterminal.com/shots/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -54,7 +54,7 @@
    "description": "Run several Claude Code sessions in parallel without edits colliding: one git worktree per session, how to resume them, and how to keep track.",
    "url": "https://c2dterminal.com/guides/run-multiple-claude-code-sessions-mac",
    "datePublished": "2026-10-29",
-   "dateModified": "2026-10-29",
+   "dateModified": "2026-12-02",
    "inLanguage": "en",
    "image": "https://c2dterminal.com/shots/og.jpg",
    "author": {
@@ -88,7 +88,7 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides">Guides</a> › Run multiple sessions</p>
 <h1>How to run several Claude Code sessions at once on a Mac</h1>
 <p class="lede">Two Claude Code sessions in the same folder will edit the same files and trip over each other. The fix is to give each session its own checkout. Git worktrees do that without cloning the repository again.</p>
-<p class="meta">Updated 29 October 2026 · Written by the makers of C2D Terminal</p>
+<p class="meta">Updated 2 December 2026 · Written by the makers of C2D Terminal</p>
 
 <h2>1. One worktree per session</h2>
 <p>Claude Code can create the worktree for you. In one terminal:</p>
@@ -118,6 +118,11 @@ claude --resume       # choose from a list of earlier sessions</code></pre>
 
 <h2>4. Review each branch on its own</h2>
 <p>Parallel sessions mean parallel diffs, and two sessions that edit the same files will still conflict when you merge. Review and commit each worktree separately, with the steps in <a href="/guides/review-claude-code-changes-before-commit">How to review Claude Code's changes before you commit</a>, and merge only what you have read.</p>
+
+<h2>5. Use a work and a personal account side by side</h2>
+<p>Claude Code keeps one login per configuration directory. Within one setup, switching accounts means <code>/logout</code> and then <code>/login</code>. To stay signed in to two accounts at once, give each its own directory with <code>CLAUDE_CONFIG_DIR</code>. Add an alias to <code>~/.zshrc</code>:</p>
+<pre><code>alias claude-work='CLAUDE_CONFIG_DIR=~/.claude-work claude'</code></pre>
+<p>Run <code>claude</code> for your personal account and <code>claude-work</code> for the other, each in its own terminal. Sign in once per directory. Each one keeps its own settings, session history and claude.ai login or API key, and on macOS the Keychain entry is tied to that directory too. One exception: two Claude Console sign-ins without an API key are not kept apart this way. Source: <a href="https://code.claude.com/docs/en/authentication">Claude Code authentication docs</a>.</p>
 
 <h2>Doing the same in C2D Terminal</h2>
 <p>In <a href="/">C2D Terminal</a> the pieces above sit in one window:</p>
