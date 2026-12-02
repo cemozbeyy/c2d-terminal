@@ -39,6 +39,13 @@ targets:
         SUEnableAutomaticChecks: true
         # Menu bar shows CFBundleName; without this it reads "C2DTerminal" while docs and the site say "C2D Terminal".
         CFBundleName: C2D Terminal
+        # GENERATE_INFOPLIST_FILE is off (it rewrote CFBundleName from PRODUCT_NAME), so these come from here:
+        CFBundleDisplayName: C2D Terminal
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSApplicationCategoryType: public.app-category.developer-tools
+        NSPrincipalClass: NSApplication
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: works.c2d.terminal
@@ -51,10 +58,7 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: C2D Terminal
-        INFOPLIST_KEY_NSPrincipalClass: NSApplication
-        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
+        GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon   # App/Assets.xcassets, rendered by Packaging/icon/render-appicon.swift
         # Ad-hoc signing by default: dev builds need no team or certificate. Scripts/build-release.sh overrides
         # CODE_SIGN_IDENTITY / DEVELOPMENT_TEAM when Developer ID credentials are present (ADR-003, ADR-039).
