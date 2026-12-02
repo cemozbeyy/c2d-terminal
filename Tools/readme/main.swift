@@ -107,7 +107,7 @@ struct Pill: View {
     }
 }
 save(Pill(icon: "play.fill", title: "Watch the demo (45 s)", dark: true), "btn-demo.png")
-save(Pill(icon: "terminal", title: "Build from source"), "btn-build.png")
+save(Pill(icon: "arrow.down.circle.fill", title: "Download for Mac"), "btn-download.png")
 save(Pill(icon: "heart", title: "Contribute"), "btn-contribute.png")
 
 // MARK: Screenshot, framed

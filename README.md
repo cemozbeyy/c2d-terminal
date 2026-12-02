@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="#see-it-in-action"><img src=".github/readme/btn-demo.png" alt="Watch the demo (45 s)" height="52"></a>&nbsp;
-  <a href="#build-and-run"><img src=".github/readme/btn-build.png" alt="Build from source" height="52"></a>&nbsp;
+  <a href="#download"><img src=".github/readme/btn-download.png" alt="Download for Mac" height="52"></a>&nbsp;
   <a href="#make-it-yours"><img src=".github/readme/btn-contribute.png" alt="Contribute" height="52"></a>
 </p>
 
@@ -45,7 +45,7 @@ https://github.com/user-attachments/assets/faf51b06-3f14-49f6-a3ef-1ebacfdd79eb
       <img src=".github/readme/icon-early.png" alt="" width="40"><br>
       <b>Early stage</b><br>
       Usable day to day. Signed, notarized download with in-app updates.<br>
-      <a href="https://c2dterminal.com/install">Download →</a>
+      <a href="#download">Download →</a>
     </td>
   </tr>
 </table>
@@ -94,6 +94,7 @@ A calmer, more connected way to work with code and AI agents.
 - **Layouts.** Dockable, splittable panels saved per project, layout presets, several projects open
   as pages, and terminal windows with native tabs and split panes.
 - **Tasks.** A per-project task list with dependencies; a task can be handed to an agent at launch.
+  The Tasks screen is being redesigned in 0.1.0 and shows a placeholder for now.
 - **Command palette** (⌘K / ⌘P), four built-in themes including a light one, and a diagnostics
   export that redacts secrets and your username.
 - **Buddy.** A small desktop companion you can summon from the sidebar. Purely decorative: no chat,
@@ -131,12 +132,32 @@ runs. It makes model calls on your own account only after you type `SPEND` at it
 Update checks (signed builds only): when you allow them, the app fetches `https://c2dterminal.com/appcast.xml`
 to compare version numbers. Nothing else is sent; the check can be declined or turned off.
 
-## Requirements
+## Download
+
+**[Download C2D Terminal 0.1.0 for Mac](https://github.com/cemozbeyy/c2d-terminal/releases/download/v0.1.0/C2DTerminal-0.1.0.dmg)**: macOS 15 or later, Apple Silicon. Signed with an
+Apple Developer ID and notarized. Open the disk image and drag C2D Terminal to Applications; updates
+arrive in the app (C2D Terminal → Check for Updates). All versions are on the
+[Releases](https://github.com/cemozbeyy/c2d-terminal/releases) page.
+
+Or with Homebrew:
+
+```sh
+brew tap cemozbeyy/tap
+brew trust cemozbeyy/tap
+brew install --cask c2d-terminal
+```
+
+Agent sessions need [Claude Code](https://code.claude.com/docs/en/overview) and an Anthropic plan or
+API access. C2D Terminal is macOS-only; if you want a Windows version, add a 👍 to
+[issue #18](https://github.com/cemozbeyy/c2d-terminal/issues/18).
+
+## Build from source
+
+Requirements:
 
 - macOS 15 or later on Apple Silicon.
-- Xcode with Swift 6.1 or later (CI builds with Xcode 16.4).
+- Xcode with Swift 6.1 or later.
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen).
-- [Claude Code](https://docs.claude.com/en/docs/claude-code), if you want agent sessions.
 
 Install XcodeGen:
 
@@ -144,7 +165,7 @@ Install XcodeGen:
 brew install xcodegen
 ```
 
-## Build and run
+### Build and run
 
 The quickest way: generate the project, build Debug and launch the app.
 
@@ -180,7 +201,7 @@ Or open `C2DTerminal.xcodeproj` in Xcode and press Run.
 ./Scripts/build-release.sh
 ```
 
-Without signing credentials this produces an **unsigned** build in `build/release/`: `C2DTerminal.app`,
+Published releases are built this way, signed and notarized. Without signing credentials it produces an **unsigned** build in `build/release/`: `C2DTerminal.app`,
 `C2DTerminal-<version>-unsigned.dmg` and `updates/C2DTerminal-<version>-unsigned.zip`, all ad-hoc signed.
 Gatekeeper refuses unsigned builds on other Macs, by design; they are for local checks only. With a Developer ID
 certificate (`C2D_SIGN_IDENTITY`, `C2D_TEAM_ID`) the same script signs, and with a notarytool profile
@@ -205,7 +226,8 @@ App/                 SwiftUI/AppKit app: workspace canvas, terminal, explorer, e
 Packages/C2DCore/    Engine-free core: PTY, layouts, persistence (JSON + SQLite), projects, agents, files, Git, tasks, optimizer
 Tools/experiment/    Token Saver paired-experiment runner (bundled into the app)
 Tools/readme/        Renders the README artwork in .github/readme (./Tools/readme/render.sh)
-Scripts/             run-debug.sh, build-release.sh
+Scripts/             run-debug.sh; release: build-release.sh, make-dmg.sh, make-appcast.sh, sparkle-keys.sh, release-smoke.sh
+Packaging/           DMG layout, export options, Homebrew cask, app icon renderer
 Spikes/              SwiftTerm evaluation harness (not part of the app)
 Website/             Landing page (c2dterminal.com), screenshots and the demo video
 ```

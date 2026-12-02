@@ -229,7 +229,7 @@ struct TopBar: View {
             }
             .toggleStyle(.button).controlSize(.small).clickCursor()
             .tint(Theme.accent)
-            .help("Show process ids, session ids and paths in panel headers (Bible Part 2 §11)")
+            .help("Show process ids, session ids and paths in panel headers")
 
             if let ws = model.workspace {
                 barButton("sidebar.left", "Toggle the file explorer sidebar (⌘B)") { ws.toggleExplorer() }
@@ -369,7 +369,7 @@ struct SettingsPlaceholderView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Settings").font(.title2)
             Toggle("Developer Mode — show process ids, session ids and paths", isOn: $model.developerMode).clickCursor()
-            Text("Appearance, shortcuts, terminal defaults and privacy controls arrive with their features. Only working settings are listed here (Bible §3.12).")
+            Text("Appearance, shortcuts, terminal defaults and privacy controls arrive with their features. Only settings that work today are listed here.")
                 .font(.caption).foregroundStyle(Theme.textSecondary)
         }
         .padding(24)

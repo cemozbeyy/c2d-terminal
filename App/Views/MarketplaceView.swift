@@ -12,7 +12,7 @@ struct MarketplaceView: View {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Marketplace").font(.title2).bold()
-                    Text("Themes — tap Apply to switch instantly. More categories later.")
+                    Text("Themes — click Apply to switch instantly. More categories later.")
                         .font(Theme.Typography.caption).foregroundStyle(Theme.textSecondary)
                 }
                 Text("THEMES").font(Theme.Typography.metadata).fontWeight(.semibold).foregroundStyle(Theme.textMuted)
