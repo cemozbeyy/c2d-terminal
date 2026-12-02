@@ -49,3 +49,5 @@ footer a{color:var(--ink-3)}
 pre{position:relative}
 .copy{position:absolute;top:8px;right:8px;background:#3a3342;color:#f3eefe;border:0;border-radius:8px;padding:3px 9px;font:800 12px var(--font);cursor:pointer}
 .copy:hover{background:#4a4254}
+a.dl{display:inline-block;background:var(--lav-d);color:#fff;padding:12px 24px;border-radius:999px;font-weight:800;text-decoration:none}
+a.dl:hover{filter:brightness(1.08)}
