@@ -1,0 +1,14 @@
+# C2D Terminal
+
+> Free, open-source (MIT) native macOS app for Apple Silicon (macOS 15+) where Claude Code runs in real terminal shells (a genuine PTY with your own shell, dotfiles and PATH) next to an editor, a file explorer and a Git panel, in one window. Independent project, not affiliated with Anthropic. macOS only today; no Windows or Linux build (Windows interest is tracked in https://github.com/cemozbeyy/c2d-terminal/issues/18).
+
+- [Download 0.1.0 (signed and notarized DMG)](https://github.com/cemozbeyy/c2d-terminal/releases/download/v0.1.0/C2DTerminal-0.1.0.dmg)
+- [Install options: DMG, Homebrew, build from source](https://c2dterminal.com/install)
+- [Changelog](https://c2dterminal.com/changelog)
+- [Source code on GitHub](https://github.com/cemozbeyy/c2d-terminal)
+
+## Guides
+
+- [Review Claude Code changes before you commit](https://c2dterminal.com/guides/review-claude-code-changes-before-commit)
+- [Run multiple Claude Code sessions on a Mac](https://c2dterminal.com/guides/run-multiple-claude-code-sessions-mac)
+- [Best terminal setup for Claude Code on Mac](https://c2dterminal.com/best-terminal-for-claude-code-mac)
