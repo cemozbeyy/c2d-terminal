@@ -77,7 +77,10 @@ extension ThemeDescriptor {
 @Observable
 final class ThemeManager {
     nonisolated(unsafe) static let shared = ThemeManager()
-    let themes: [ThemeDescriptor] = [.midnight, .ocean, .ember, .daylight]
+    static let builtIns: [ThemeDescriptor] = [.midnight, .ocean, .ember, .daylight]
+    /// Themes from user extensions (`ExtensionStore`); set on every extensions reload.
+    var userThemes: [ThemeDescriptor] = []
+    var themes: [ThemeDescriptor] { Self.builtIns + userThemes }
     private(set) var selectedID: String
     private static let key = "c2dThemeID"
     private static let lastDarkKey = "c2dLastDarkThemeID"
@@ -87,7 +90,8 @@ final class ThemeManager {
 
     init() {
         let saved = UserDefaults.standard.string(forKey: Self.key)
-        selectedID = (saved.flatMap { id in [ThemeDescriptor.midnight, .ocean, .ember, .daylight].first { $0.id == id } }?.id) ?? "midnight"
+        // A user theme's id is kept even before extensions load; `selected` falls back to Midnight until it appears.
+        selectedID = saved ?? "midnight"
     }
 
     var isDark: Bool { selected.isDark }

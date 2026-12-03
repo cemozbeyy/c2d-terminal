@@ -333,6 +333,27 @@ import Testing
         #expect(a[idA] == .linked(agentSessionID: "R1", taskID: "T1", taskSummary: "Task T1", lifecycle: .exited))
     }
 
+    @Test func sessionTypedInC2DTerminalIsDetectedButLaunchWins() throws {
+        let a = SessionAttributor.attribute(sessions: [session(idA), session(idB), session(idExt)], agentRecords: [record(sessionID: idA, id: "R1")],
+                                            detectedIDs: [idA.uppercased(), idB, "not-a-uuid"])
+        #expect(a[idA]?.isLinked == true, "a C2D launch record outranks detection")
+        #expect(a[idB] == .detectedInTerminal)
+        #expect(a[idExt] == .unmatched)
+        #expect(a[idB]?.ranInC2D == true && a[idExt]?.ranInC2D == false)
+
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("c2d-sessfile-\(UUID().uuidString)")
+        let dir = home.appendingPathComponent("sessions")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        try Data(#"{"pid":4242,"sessionId":"\#(idB)","cwd":"/tmp/p","status":"busy"}"#.utf8).write(to: dir.appendingPathComponent("4242.json"))
+        try Data(#"{"pid":999,"sessionId":"\#(idB)","cwd":"/tmp/p"}"#.utf8).write(to: dir.appendingPathComponent("4243.json"))   // pid mismatch
+        try Data("garbage".utf8).write(to: dir.appendingPathComponent("4244.json"))
+        #expect(ClaudeSessionFile.read(pid: 4242, claudeHome: home) == .init(sessionID: idB.lowercased(), cwd: "/tmp/p"))
+        #expect(ClaudeSessionFile.read(pid: 4243, claudeHome: home) == nil)
+        #expect(ClaudeSessionFile.read(pid: 4244, claudeHome: home) == nil)
+        #expect(ClaudeSessionFile.read(pid: 4245, claudeHome: home) == nil)
+    }
+
     @Test func externalSessionStaysVisibleButUnmatched() {
         let a = SessionAttributor.attribute(sessions: [session(idExt), session(idA)], agentRecords: [record(sessionID: idA)])
         #expect(a[idExt] == .unmatched)

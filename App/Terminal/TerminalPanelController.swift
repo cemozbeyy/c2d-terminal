@@ -208,6 +208,9 @@ final class TerminalPanelController: NSObject {
                 let ctx = await session.processContext()
                 guard let self, !Task.isCancelled else { return }
                 if ctx != self.context { self.context = ctx }
+                // A `claude` typed by hand here has no C2D launch record; Claude's own session file names its id.
+                if self.agentPlan == nil, self.app.optimizerEnabled, self.app.countTypedClaude, let pid = ctx?.foregroundPID,
+                   let entry = ClaudeSessionFile.read(pid: pid) { self.app.noteDetectedClaudeSession(entry) }
                 try? await Task.sleep(for: .milliseconds(1500))   // ponytail: polling; shell integration (OSC 7) if latency matters
             }
         }

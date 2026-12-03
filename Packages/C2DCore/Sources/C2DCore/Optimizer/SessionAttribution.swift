@@ -11,14 +11,21 @@ public enum SessionAttribution: Hashable, Sendable {
     case unmatched
     /// More than one C2D record claims the same id (should not happen; reported, never resolved by guessing).
     case ambiguous(agentSessionIDs: [String])
+    /// Not launched by C2D, but Claude's own session file named this id for a process running in a C2D terminal
+    /// (the user typed `claude` in a C2D shell). The id still comes from Claude itself, never from directory or time.
+    case detectedInTerminal
 
     public var isLinked: Bool { if case .linked = self { return true }; return false }
+    /// Ran inside C2D: launched by C2D, or typed by hand in a C2D terminal.
+    public var ranInC2D: Bool { switch self { case .linked, .detectedInTerminal: true; default: false } }
 }
 
 public enum SessionAttributor {
     /// Attribution for every transcript session, keyed by transcript session id. Deterministic and pure:
     /// the same inputs always give the same answer, so repeated rescans cannot drift or duplicate.
-    public static func attribute(sessions: [TranscriptSession], agentRecords: [AgentSessionRecord]) -> [String: SessionAttribution] {
+    /// `detectedIDs`: session ids read from Claude's session files for processes in C2D terminals; a C2D launch record wins.
+    public static func attribute(sessions: [TranscriptSession], agentRecords: [AgentSessionRecord], detectedIDs: Set<String> = []) -> [String: SessionAttribution] {
+        let detected = Set(detectedIDs.compactMap { normalized($0) })
         var byProviderID: [String: [AgentSessionRecord]] = [:]
         for r in agentRecords {
             guard let id = normalized(r.providerSessionID) else { continue }   // no id → can never be evidence
@@ -26,7 +33,9 @@ public enum SessionAttributor {
         }
         var out: [String: SessionAttribution] = [:]
         for s in sessions {
-            guard let key = normalized(s.id), let candidates = byProviderID[key] else { out[s.id] = .unmatched; continue }
+            guard let key = normalized(s.id), let candidates = byProviderID[key] else {
+                out[s.id] = normalized(s.id).map(detected.contains) == true ? .detectedInTerminal : .unmatched; continue
+            }
             if candidates.count == 1, let r = candidates.first {
                 out[s.id] = .linked(agentSessionID: r.id, taskID: r.taskID, taskSummary: r.taskSummary, lifecycle: r.lifecycle)
             } else {
