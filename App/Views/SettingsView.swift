@@ -167,13 +167,13 @@ struct SettingsView: View {
             }
             group("Lean sessions (new sessions only, all off by default)") {
                 toggle("Leave MCP servers out",
-                       "Claude launched from C2D starts with no MCP servers or connectors. Measured 2026-12-04 (Claude Code 2.1.336): start-up context 43.1K → 34.3K tokens per call. Turn off when a session needs a connector.",
+                       "Claude launched from C2D starts with no MCP servers or connectors. On the Mac we measured (Claude Code 2.1.336, 2026-12-04), start-up context went from 43.1K to 34.3K tokens per call; yours depends on how many servers you have. Turn off when a session needs a connector.",
                        $model.leverNoMCP)
                 toggle("Leave skills and slash commands out",
-                       "Claude launched from C2D starts without skills or /commands. With MCP also off: start-up context 43.1K → 29.1K tokens per call. On a short Opus fix task (n=3 each, all passed) usage cost fell 55%; in long sessions the share is smaller, since the start-up part is fixed.",
+                       "Claude launched from C2D starts without skills and without slash commands, including built-ins such as /compact, /clear and /context. On the Mac we measured, with MCP also off, start-up context went from 43.1K to 29.1K tokens per call, and a short Opus fix task (n=3 each, all passed) used 55% less. In long sessions the share is smaller, since the start-up part is fixed.",
                        $model.leverNoSkills)
                 toggle("Ask Claude to read files with Read, not cat",
-                       "Adds one line to the system prompt of Claude launched from C2D. Bash file reads were 7% of cached context in this Mac's history. On a short Opus fix task (n=3) it made no difference.",
+                       "Adds one line to the system prompt of Claude launched from C2D. On a short Opus fix task (n=3) it made no difference.",
                        $model.leverPreferRead)
                 row("Effort", "Sets CLAUDE_CODE_EFFORT_LEVEL in C2D shells, so a claude you type gets it too. Lower effort means less thinking. On a short Opus fix task (n=3, all passed), Low wrote 15% less output but cost 3% more overall. Not a saving there.") {
                     Picker("", selection: $model.leverEffort) {
