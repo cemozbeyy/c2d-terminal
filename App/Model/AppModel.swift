@@ -1177,6 +1177,26 @@ final class AppModel {
         }
     }
 
+    /// The pane being dragged by its header in a terminal window (drives the drop zones), nil otherwise.
+    var draggingStandalonePane: PanelID? { didSet { if draggingStandalonePane != nil { armPaneDragReset() } } }
+    @ObservationIgnored private var paneDragMonitor: Any?
+    /// A drag dropped outside any zone (or cancelled) never calls `dropStandalone`; mouse-up clears the zones, like the workspace.
+    private func armPaneDragReset() {
+        guard paneDragMonitor == nil else { return }
+        paneDragMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseUp]) { [weak self] event in
+            Task { @MainActor in try? await Task.sleep(for: .milliseconds(150)); self?.draggingStandalonePane = nil }
+            return event
+        }
+    }
+
+    /// Drop on a pane's edge: moves `pane` there. Drop on its centre: the two trade places. Same window only.
+    func dropStandalone(window: UUID, pane: PanelID, onto target: PanelID, edge: PaneTree.Edge?) {
+        draggingStandalonePane = nil
+        guard let tree = standaloneWindowLayouts[window] else { return }
+        standaloneWindowLayouts[window] = edge.map { tree.moving(pane, to: $0, of: target) } ?? tree.swapping(pane, target)
+        debugTrace("terminalWindow: drop \(edge?.rawValue ?? "swap") → \(standaloneWindowLayouts[window].map { "\($0)" } ?? "nil")")
+    }
+
     /// The key terminal window and its focused pane (the one holding keyboard focus, else its first pane).
     var focusedStandalonePane: (window: UUID, pane: PanelID)? {
         guard let key = NSApp.keyWindow, let (window, tree) = standaloneWindowLayouts.first(where: { key.identifier == Self.terminalWindowIdentifier($0.key) }) else { return nil }
@@ -1227,8 +1247,20 @@ final class AppModel {
         NSApp.windows.filter { $0.tabbingIdentifier == "c2d.terminal" && $0.isVisible }.forEach { $0.orderFront(nil) }
     }
 
+    /// Terminal windows show the native tab bar only when they hold 2+ tabs; a single window has a plain title bar
+    /// (owner 2026-12-03: the always-on bar over one tab was in the way). ⌘N / ⌘T still open tabs.
+    static func syncTerminalTabBars() {
+        var seen = Set<ObjectIdentifier>()
+        for w in NSApp.windows where w.tabbingIdentifier == "c2d.terminal" && w.isVisible {
+            guard let g = w.tabGroup, seen.insert(ObjectIdentifier(g)).inserted else { continue }   // one toggle per tab group
+            let tabs = g.windows.count
+            if g.isTabBarVisible != (tabs > 1) { w.toggleTabBar(nil) }
+        }
+    }
+
     /// Window closed: every pane's shell ends with it.
     func closeStandaloneWindow(_ window: UUID) async {
+        Task { @MainActor in try? await Task.sleep(for: .milliseconds(300)); Self.syncTerminalTabBars() }   // the remaining tab may be alone now
         for pane in standaloneWindowLayouts.removeValue(forKey: window)?.panes ?? [] { await closeStandaloneTerminal(pane) }
     }
 }

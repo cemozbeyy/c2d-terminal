@@ -435,6 +435,8 @@ struct TerminalPanelView: View {
     /// split by drag-and-drop and close from their group tab, so they pass nothing.
     var onSplit: ((_ down: Bool) -> Void)? = nil
     var onClose: (() -> Void)? = nil
+    /// Terminal-window panes only: the header can be dragged onto another pane to rearrange the grid.
+    var onDragStart: (() -> String)? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -471,6 +473,7 @@ struct TerminalPanelView: View {
             }
             .padding(.horizontal, Theme.space2).frame(height: 28)
             .background(Theme.panel)
+            .modifier(PaneDragSource(onDragStart: onDragStart))
             if controller.isRunning || isStartingOrLive {
                 TerminalSurfaceView(controller: controller)
             } else {
@@ -511,6 +514,21 @@ struct TerminalPanelView: View {
         switch controller.state {
         case .created, .exited: true
         default: false
+        }
+    }
+}
+
+/// Makes a terminal-window pane header draggable (open hand cursor, drag payload); a no-op elsewhere.
+private struct PaneDragSource: ViewModifier {
+    let onDragStart: (() -> String)?
+    func body(content: Content) -> some View {
+        if let onDragStart {
+            content.contentShape(Rectangle())
+                .pointerStyle(.grabIdle)
+                .onDrag { NSItemProvider(object: onDragStart() as NSString) }
+                .help("Drag onto another pane to move it there")
+        } else {
+            content
         }
     }
 }

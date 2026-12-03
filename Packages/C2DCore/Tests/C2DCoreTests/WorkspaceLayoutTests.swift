@@ -325,4 +325,23 @@ private func twoGroups() -> (WorkspaceLayout, Panel, Panel, NodeID, NodeID) {
         #expect(t == .split(down: false, [.pane(a), .pane(c), .pane(d)]))
         #expect(PaneTree.pane(a).removing(a) == nil)
     }
+
+    @Test func dragMovesAndSwapsPanes() {
+        let a = PanelID(), b = PanelID(), c = PanelID()
+        let row = PaneTree.split(down: false, [.pane(a), .pane(b), .pane(c)])        // a | b | c
+        #expect(row.moving(c, to: .left, of: a) == .split(down: false, [.pane(c), .pane(a), .pane(b)]))
+        #expect(row.moving(a, to: .right, of: c) == .split(down: false, [.pane(b), .pane(c), .pane(a)]))
+        // Dropping on the top edge nests a column where the target was.
+        #expect(row.moving(c, to: .top, of: b) == .split(down: false, [.pane(a), .split(down: true, [.pane(c), .pane(b)])]))
+        #expect(row.moving(a, to: .bottom, of: b) == .split(down: false, [.split(down: true, [.pane(b), .pane(a)]), .pane(c)]))
+        // Two panes: moving one under the other turns the row into a column (the emptied split collapses first).
+        let two = PaneTree.split(down: false, [.pane(a), .pane(b)])
+        #expect(two.moving(b, to: .bottom, of: a) == .split(down: true, [.pane(a), .pane(b)]))
+        #expect(row.swapping(a, c) == .split(down: false, [.pane(c), .pane(b), .pane(a)]))
+        // No-ops: onto itself, unknown ids.
+        #expect(row.moving(a, to: .left, of: a) == row)
+        #expect(row.moving(PanelID(), to: .left, of: a) == row)
+        #expect(row.swapping(a, PanelID()) == row)
+        #expect(Set(row.moving(b, to: .top, of: a).panes) == Set([a, b, c]), "a move never loses or duplicates a pane")
+    }
 }

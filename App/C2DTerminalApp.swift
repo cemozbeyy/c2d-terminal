@@ -47,6 +47,16 @@ struct C2DTerminalApp: App {
                                 await model.closeStandalonePane(window: win, first)
                                 debugTrace("terminalWindowCheck: afterPaneClose panes=\(model.standaloneWindowPanes[win]?.count ?? 0) tree=\(model.standaloneWindowLayouts[win].map { "\($0)" } ?? "nil")")
                             }
+                            if let (win, panes) = model.standaloneWindowPanes.first(where: { $0.value.count >= 2 }), let a = panes.first, let b = panes.last {   // what a header drag-and-drop sends
+                                model.draggingStandalonePane = a
+                                model.dropStandalone(window: win, pane: a, onto: b, edge: .right)
+                                let moved = model.standaloneWindowPanes[win]?.last == a
+                                model.dropStandalone(window: win, pane: a, onto: b, edge: nil)
+                                debugTrace("terminalWindowCheck: dnd movedToRight=\(moved) swappedBack=\(model.standaloneWindowPanes[win]?.contains(a) == true && model.standaloneWindowPanes[win]?.last == b) dragCleared=\(model.draggingStandalonePane == nil)")
+                            }
+                            if UserDefaults.standard.bool(forKey: "c2dPaneDragHold"), let (_, panes) = model.standaloneWindowPanes.first(where: { $0.value.count >= 2 }) {
+                                model.draggingStandalonePane = panes.first   // keep the drop zones up for a snapshot
+                            }
                             if let first = model.standaloneWindowTitles.first { model.revealStandaloneWindow(first.id) }   // what the page menu sends
                             try? await Task.sleep(for: .milliseconds(1500))
                             debugTrace("terminalWindowCheck: menuTitles=\(model.standaloneWindowTitles.map(\.title)) keyIsTerminal=\(NSApp.keyWindow?.tabbingIdentifier == "c2d.terminal")")
@@ -64,6 +74,7 @@ struct C2DTerminalApp: App {
                             try? await Task.sleep(for: .seconds(3))   // leaves time for a window-ID screencapture of the tab bar
                             wins.last?.close()
                             try? await Task.sleep(for: .seconds(1))
+                            debugTrace("terminalWindowCheck: afterClose tabBarVisible=\(NSApp.windows.first { $0.tabbingIdentifier == "c2d.terminal" && $0.isVisible }?.tabGroup?.isTabBarVisible ?? false) (one tab left: expect false)")
                             debugTrace("terminalWindowCheck: afterClose running=\(model.standaloneTerminals.values.filter(\.isRunning).count) tracked=\(model.standaloneTerminals.count)")
                         }
                     }
@@ -265,10 +276,17 @@ private struct PaneTreeView: View {
         switch tree {
         case .pane(let id):
             if let t = model.standaloneTerminals[id] {
+                let multi = (model.standaloneWindowPanes[window]?.count ?? 0) > 1
                 TerminalPanelView(controller: t,
                                   onSplit: { model.splitStandalone(window: window, after: id, down: $0) },
-                                  onClose: { Task { if await !model.closeStandalonePane(window: window, id) { dismiss() } } })
+                                  onClose: { Task { if await !model.closeStandalonePane(window: window, id) { dismiss() } } },
+                                  onDragStart: multi ? { model.draggingStandalonePane = id; return Self.dragPrefix + id.rawValue } : nil)
                     .frame(minWidth: 240, maxWidth: .infinity, minHeight: 120, maxHeight: .infinity)
+                    .overlay {
+                        if let dragged = model.draggingStandalonePane, dragged != id, model.standaloneWindowPanes[window]?.contains(dragged) == true {
+                            PaneDropZones { edge in model.dropStandalone(window: window, pane: dragged, onto: id, edge: edge) }
+                        }
+                    }
                     .overlay(Rectangle().strokeBorder(Theme.borderStrong, lineWidth: (model.standaloneWindowPanes[window]?.count ?? 0) > 1 ? 1 : 0))   // the split's own 1-pt divider alone was too faint (owner 2026-12-03)
             }
         case .split(let down, let kids):
@@ -278,6 +296,39 @@ private struct PaneTreeView: View {
                 HSplitView { ForEach(kids, id: \.self) { PaneTreeView(tree: $0, window: window, dismiss: dismiss) } }
             }
         }
+    }
+}
+
+extension PaneTreeView { static let dragPrefix = "c2d-pane:" }
+
+/// Drop targets over a pane while another pane of the same window is dragged: four edges move it there,
+/// the centre swaps the two (the same zones as the main workspace, Bible Part 3 drag-and-drop).
+private struct PaneDropZones: View {
+    let onDrop: (PaneTree.Edge?) -> Void
+    @State private var targeted: String?
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            ZStack {
+                zone("left", .left).frame(width: w * 0.25).position(x: w * 0.125, y: h / 2)
+                zone("right", .right).frame(width: w * 0.25).position(x: w * 0.875, y: h / 2)
+                zone("top", .top).frame(width: w * 0.5, height: h * 0.25).position(x: w / 2, y: h * 0.125)
+                zone("bottom", .bottom).frame(width: w * 0.5, height: h * 0.25).position(x: w / 2, y: h * 0.875)
+                zone("swap", nil).frame(width: w * 0.5, height: h * 0.5).position(x: w / 2, y: h / 2)
+            }
+        }
+    }
+
+    private func zone(_ key: String, _ edge: PaneTree.Edge?) -> some View {
+        Rectangle()
+            .fill(Theme.accent.opacity(targeted == key ? 0.5 : 0.18))
+            .overlay(Text(edge.map { $0.rawValue.capitalized } ?? "Swap").font(.caption).foregroundStyle(Theme.onAccent))
+            .dropDestination(for: String.self) { items, _ in
+                guard items.contains(where: { $0.hasPrefix(PaneTreeView.dragPrefix) }) else { return false }
+                onDrop(edge)
+                return true
+            } isTargeted: { targeted = $0 ? key : (targeted == key ? nil : targeted) }
     }
 }
 
@@ -302,8 +353,7 @@ private struct TerminalWindowConfigurator: NSViewRepresentable {
             host.addTabbedWindow(w, ordered: .above)
         }
         w.makeKeyAndOrderFront(nil)
-        // iTerm-style: the tab bar (with its "+") is always there, even for a single tab.
-        if w.tabGroup?.isTabBarVisible != true { w.toggleTabBar(nil) }
+        AppModel.syncTerminalTabBars()
         debugTrace("terminalWindow: configured '\(w.title)' tabGroup=\(w.tabGroup != nil) tabBarVisible=\(w.tabGroup?.isTabBarVisible ?? false) tabs=\(w.tabbedWindows?.count ?? 1)")
     }
 }
