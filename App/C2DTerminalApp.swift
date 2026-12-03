@@ -112,8 +112,11 @@ struct C2DTerminalApp: App {
                         let desc = NSApp.windows.map { "\(type(of: $0)) '\($0.title)' \(Int($0.frame.width))x\(Int($0.frame.height)) visible=\($0.isVisible)" }
                         debugTrace("windows: \(desc.joined(separator: " | "))")
                         // `-c2dSnapshot <png>` renders the window content in-process (works while occluded).
-                        if let path = UserDefaults.standard.string(forKey: "c2dSnapshot"), let cv = NSApp.windows.first(where: { $0.isVisible })?.contentView {
-                            try? await Task.sleep(for: .seconds(2))
+                        if let path = UserDefaults.standard.string(forKey: "c2dSnapshot") {
+                            try? await Task.sleep(for: .seconds(UserDefaults.standard.bool(forKey: "c2dSnapshotTerminalWindow") ? 6 : 2))
+                            // `-c2dSnapshotTerminalWindow YES`: render a terminal window instead of the main one.
+                            let wantTerminal = UserDefaults.standard.bool(forKey: "c2dSnapshotTerminalWindow")
+                            guard let cv = NSApp.windows.first(where: { $0.isVisible && ($0.tabbingIdentifier == "c2d.terminal") == wantTerminal })?.contentView else { return }
                             cv.window?.layoutIfNeeded(); cv.displayIfNeeded()
                             if let rep = cv.bitmapImageRepForCachingDisplay(in: cv.bounds) {
                                 cv.cacheDisplay(in: cv.bounds, to: rep)
@@ -187,6 +190,14 @@ struct C2DTerminalApp: App {
                 Button("Save as Default Layout") { model.workspace?.saveAsGlobalDefault() }
                     .disabled(model.workspace == nil)
             }
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") {
+                    model.destination = .settings
+                    NSApp.activate(ignoringOtherApps: true)
+                    NSApp.windows.first { $0.isVisible && $0.tabbingIdentifier != "c2d.terminal" && $0.canBecomeMain }?.makeKeyAndOrderFront(nil)   // also from a terminal window
+                }
+                    .keyboardShortcut(",", modifiers: .command)
+            }
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates…") { AppUpdater.shared.checkForUpdates() }
             }
@@ -239,7 +250,7 @@ private struct TerminalWindowView: View {
         .background(TerminalWindowConfigurator(window: request.id))
         .onAppear { model.openStandaloneWindow(request.id, directory: request.directory) }
         .onDisappear { Task { await model.closeStandaloneWindow(request.id) } }
-        .navigationTitle(URL(fileURLWithPath: request.directory).lastPathComponent)
+        .navigationTitle(model.standaloneWindowTitle(request.id) ?? "Terminal")
     }
 }
 
@@ -258,6 +269,7 @@ private struct PaneTreeView: View {
                                   onSplit: { model.splitStandalone(window: window, after: id, down: $0) },
                                   onClose: { Task { if await !model.closeStandalonePane(window: window, id) { dismiss() } } })
                     .frame(minWidth: 240, maxWidth: .infinity, minHeight: 120, maxHeight: .infinity)
+                    .overlay(Rectangle().strokeBorder(Theme.borderStrong, lineWidth: (model.standaloneWindowPanes[window]?.count ?? 0) > 1 ? 1 : 0))   // the split's own 1-pt divider alone was too faint (owner 2026-12-03)
             }
         case .split(let down, let kids):
             if down {
@@ -320,6 +332,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.windows.forEach { $0.isRestorable = false }
+        _ = ExtensionStore.shared   // user themes/fonts load before the first window draws
         _ = AppUpdater.shared   // starts Sparkle; it asks the user before enabling scheduled checks (no SUEnableAutomaticChecks key)
         #if DEBUG
         // `-c2dSparkleCheck YES`: print the updater state and exit — the headless check for the release pipeline (ADR-039).
@@ -351,7 +364,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.addButton(withTitle: "Cancel")
             if alert.runModal() != .alertFirstButtonReturn { return .terminateCancel }
         }
-        if model.hasRunningSessions && !autoConfirm {
+        // Settings → General can turn this confirmation off; the unsaved-files alert above always stays.
+        if model.hasRunningSessions && !autoConfirm && (UserDefaults.standard.object(forKey: "confirmQuitRunning") as? Bool ?? true) {
             let alert = NSAlert()
             alert.messageText = "Quit C2D Terminal?"
             alert.informativeText = "Running terminal sessions will be stopped (SIGHUP, then SIGKILL after 2 s)."

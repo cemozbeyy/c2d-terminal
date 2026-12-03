@@ -313,6 +313,22 @@ details[open] summary::after{transform:rotate(45deg)}
 details p{color:var(--ink-2);font-weight:600;padding-bottom:20px}
 details p a,.lead a{color:var(--lav-text);text-decoration:underline}
 
+/* windows waitlist */
+.win{margin-top:48px;width:100%;max-width:760px;background:#fff;border-radius:28px;padding:32px;display:grid;gap:18px;text-align:left;box-shadow:0 2px 0 var(--cream-2),0 20px 40px rgba(45,39,35,.06)}
+.win .vote{display:flex;flex-wrap:wrap;align-items:center;gap:16px}
+.win .vote .pill:disabled{opacity:.6;cursor:default;transform:none;box-shadow:0 4px 0 #000}
+.win .count{font-weight:800;color:var(--ink-2)}
+.win form.why{display:grid;gap:10px}
+.win label{font-weight:800;font-size:15px}
+.win input,.win textarea{font:inherit;font-size:16px;font-weight:600;color:var(--ink);background:var(--cream);border:2px solid var(--cream-2);border-radius:14px;padding:10px 14px;width:100%}
+.win input:focus,.win textarea:focus{border-color:var(--lav-d);outline:0}
+.win textarea{min-height:96px;resize:vertical}
+.win .hp{position:absolute;left:-9999px}
+.win .fine{font-size:14px;color:var(--ink-3);font-weight:600}
+.win .fine a{color:var(--lav-text);text-decoration:underline}
+.win [role=status]{font-weight:800;color:var(--lav-text)}
+.win [role=status]:empty{display:none}
+
 /* quick start */
 .quick{position:relative;width:100%;max-width:560px;text-align:left}
 .quick pre{margin:0;padding-right:70px!important;background:#1b1622;color:#f3eefe;border-radius:16px;padding:16px 18px;overflow-x:auto;font:14px/1.6 var(--mono)}
@@ -390,7 +406,7 @@ footer a:hover{color:var(--cream)}
   <h1>Cozy terminal.<br><em>Serious work.</em></h1>
   <p class="sub">C2D Terminal is a free, open-source macOS app where Claude Code, Git, an editor and real shells share one window.</p>
   <div class="ctas"><a class="pill" href="https://github.com/cemozbeyy/c2d-terminal/releases/download/v0.1.2/C2DTerminal-0.1.2.dmg">Download for Mac</a><a class="more" href="#film">Watch the film</a></div>
-  <p class="fine">Free and open source · Apple Silicon · macOS 15+ · Signed and notarized<br>On Windows? C2D Terminal is macOS-only for now · <a class="more" href="https://github.com/cemozbeyy/c2d-terminal/issues/18">vote for a Windows version</a></p>
+  <p class="fine">Free and open source · Apple Silicon · macOS 15+ · Signed and notarized<br>On Windows? C2D Terminal is macOS-only for now · <a class="more" href="#windows">vote for a Windows version</a></p>
 </header>
 
 <div class="stage">
@@ -484,6 +500,32 @@ footer a:hover{color:var(--cream)}
   </div>
 </section>
 
+<section class="sec wrap center" id="windows" style="padding-top:0">
+  <span class="hand rv">on Windows?</span>
+  <h2 class="rv">Want it on Windows?</h2>
+  <p class="lead rv">C2D Terminal is Mac-only today. A Windows version comes later as its own project. Tell us you want it, so we know how many of you are waiting.</p>
+  <div class="win rv">
+    <form class="vote" method="post" action="/api/windows-vote">
+      <button class="pill" type="submit" id="win-vote">+1 I want Windows</button>
+      <span class="count" id="win-count" aria-live="polite"></span>
+    </form>
+    <form class="why" method="post" action="/api/windows-interest" id="win-form">
+      <fieldset style="border:0;padding:0;margin:0;display:flex;gap:18px;flex-wrap:wrap"><legend style="font-weight:800;font-size:15px;margin-bottom:6px">Do you want a Windows version?</legend>
+        <label><input type="radio" name="want" value="yes" checked style="width:auto"> Yes</label>
+        <label><input type="radio" name="want" value="no" style="width:auto"> Not really</label>
+      </fieldset>
+      <label for="win-email">Email, if you want a note when it ships (optional)</label>
+      <input id="win-email" name="email" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com">
+      <label for="win-reason">Why do you want it, or why not? (optional)</label>
+      <textarea id="win-reason" name="reason" maxlength="1000" placeholder="I'd use it for…"></textarea>
+      <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div><button class="pill" type="submit">Send</button></div>
+    </form>
+    <p role="status" id="win-status"></p>
+    <p class="fine">This waitlist runs on the website, not in the app. If you send the form we store your email and your reason, only if you typed them, plus the time. We don't store your IP address; we keep a salted hash of it so each network counts once and to slow down spam. A “Yes” in the form also counts as your +1; “Not really” does not. Rather not use the form? <a href="https://github.com/cemozbeyy/c2d-terminal/issues/18">Vote on GitHub</a>.</p>
+  </div>
+</section>
+
 <section class="final" id="download">
   <div class="wrap center" style="gap:18px">
     <svg width="110" height="110" class="rv" aria-hidden="true"><g class="wave"><use href="#tiny"/></g></svg>
@@ -543,6 +585,18 @@ footer a:hover{color:var(--cream)}
     });
     pre.parentNode.appendChild(b);
   });
+
+  // Windows waitlist: load the count when the section nears the viewport; forms still post without JS.
+  var win=document.getElementById('windows'),wv=document.getElementById('win-vote'),wc=document.getElementById('win-count'),ws=document.getElementById('win-status'),wf=document.getElementById('win-form');
+  function winShow(d){if(typeof d.count==='number')wc.textContent=d.count===1?'1 person wants it':d.count+' people want it';if(d.alreadyVoted){wv.disabled=true;wv.textContent='+1 counted ✓'}}
+  function winOff(){wv.closest('form').hidden=true;wf.hidden=true;ws.textContent='The Windows waitlist isn\u2019t open yet. You can vote on GitHub below.'}
+  function winCall(url,body){return fetch(url,{method:body?'POST':'GET',headers:{Accept:'application/json'},body:body}).then(function(r){return r.json().catch(function(){return{}}).then(function(d){d.status=r.status;return d})})}
+  function winLoad(){winCall('/api/windows-vote').then(function(d){if(d.status===503)winOff();else if(d.status===200)winShow(d)}).catch(function(){})}
+  if('IntersectionObserver' in window){var wio=new IntersectionObserver(function(es){if(es[0].isIntersecting){wio.disconnect();winLoad()}},{rootMargin:'400px 0px'});wio.observe(win)}else winLoad();
+  wv.closest('form').addEventListener('submit',function(e){e.preventDefault();wv.disabled=true;
+    winCall('/api/windows-vote',new URLSearchParams()).then(function(d){if(d.status===503)return winOff();if(d.status!==200){wv.disabled=false;ws.textContent=d.error||'Something went wrong. Please try again.';return}winShow({count:d.count,alreadyVoted:true});ws.textContent=d.alreadyVoted?'Your network already voted. Thanks!':'Thanks! Your +1 is counted.'}).catch(function(){wv.disabled=false;ws.textContent='Could not reach the server. Please try again.'})});
+  wf.addEventListener('submit',function(e){e.preventDefault();var b=wf.querySelector('button');b.disabled=true;
+    winCall('/api/windows-interest',new URLSearchParams(new FormData(wf))).then(function(d){b.disabled=false;if(d.status===503)return winOff();if(d.status!==200){ws.textContent=d.error||'Something went wrong. Please try again.';return}wf.reset();winShow({count:d.count,alreadyVoted:!!d.voted});ws.textContent='Thanks! We got your note.'}).catch(function(){b.disabled=false;ws.textContent='Could not reach the server. Please try again.'})});
 
   // Mood picker recolors the room and Tiny.
   var room=document.getElementById('room'),root=document.documentElement;

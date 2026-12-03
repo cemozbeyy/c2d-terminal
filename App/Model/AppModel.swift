@@ -116,6 +116,27 @@ final class AppModel {
                                     helperPath: Bundle.main.url(forAuxiliaryExecutable: "c2d-token-helper")?.path,
                                     ledgerPath: try? OptimizationStore.standardPath(), projectPath: projectPath)
     }
+    /// Token Saver also counts a `claude` typed by hand in a C2D terminal (id read from Claude's own session file). On by default.
+    var countTypedClaude: Bool = (UserDefaults.standard.object(forKey: "tokenSaverCountTypedClaude") as? Bool) ?? true {
+        didSet { UserDefaults.standard.set(countTypedClaude, forKey: "tokenSaverCountTypedClaude") }
+    }
+    /// Claude session id → working directory, for sessions seen running in a C2D terminal. Kept across launches
+    /// (Claude deletes its session file at exit), newest last, capped.
+    private(set) var detectedClaudeSessions: [String: String] = {
+        (UserDefaults.standard.array(forKey: "tokenSaverDetectedSessions") as? [[String]] ?? [])
+            .reduce(into: [:]) { if $1.count == 2 { $0[$1[0]] = $1[1] } }
+    }()
+    @ObservationIgnored private var detectedOrder: [String] = (UserDefaults.standard.array(forKey: "tokenSaverDetectedSessions") as? [[String]] ?? []).compactMap(\.first)
+
+    func noteDetectedClaudeSession(_ entry: ClaudeSessionFile.Entry) {
+        guard detectedClaudeSessions[entry.sessionID] != entry.cwd else { return }
+        detectedClaudeSessions[entry.sessionID] = entry.cwd
+        detectedOrder.removeAll { $0 == entry.sessionID }; detectedOrder.append(entry.sessionID)
+        while detectedOrder.count > 300 { detectedClaudeSessions[detectedOrder.removeFirst()] = nil }   // ponytail: count cap, no age expiry
+        UserDefaults.standard.set(detectedOrder.compactMap { id in detectedClaudeSessions[id].map { [id, $0] } }, forKey: "tokenSaverDetectedSessions")
+        debugTrace("tokenSaver: detected typed claude session \(entry.sessionID) cwd=\(entry.cwd)")
+    }
+
     var developerMode: Bool = UserDefaults.standard.bool(forKey: "developerMode") {
         didSet { UserDefaults.standard.set(developerMode, forKey: "developerMode") }
     }
@@ -155,7 +176,7 @@ final class AppModel {
         // automated runtime checks and handy for development. Only directories are accepted.
         if let launchPath = UserDefaults.standard.string(forKey: "c2dOpenProject") {
             openProject(at: URL(fileURLWithPath: launchPath))
-        } else if !restorePages(), let active = registry.activeProject, active.isAvailable {
+        } else if !(UserDefaults.standard.object(forKey: "reopenPagesOnLaunch") as? Bool ?? true && restorePages()), let active = registry.activeProject, active.isAvailable {
             openWorkspace(for: active)
         }
         #if DEBUG
@@ -479,7 +500,7 @@ final class AppModel {
                 case .available(let l):
                     let t = l.total
                     debugTrace("ledgerCheck: sessions=\(l.sessions.count) unavailable=\(l.unavailable.count) in=\(t.inputTokens) out=\(t.outputTokens) cacheRead=\(t.cacheReadInputTokens) cacheCreate=\(t.cacheCreationInputTokens) total=\(t.total) format='\(l.formatLabel)' skipped=\(l.skippedRecords) inProgress=\(l.inProgressLines) elapsedMs=\(ms)")
-                    for s in l.sessions { debugTrace("ledgerCheck: session \(s.id) msgs=\(s.messageCount) in=\(s.usage.inputTokens) out=\(s.usage.outputTokens) cacheRead=\(s.usage.cacheReadInputTokens) cacheCreate=\(s.usage.cacheCreationInputTokens) model=\(s.models.joined(separator: "|")) attribution=\(ws.optimizer.attribution[s.id].map { a -> String in switch a { case .linked(let r, let t, _, let lc): "linked(record=\(r) task=\(t ?? "none") lifecycle=\(lc.rawValue))"; case .unmatched: "unmatched"; case .ambiguous(let ids): "ambiguous(\(ids.count))" } } ?? "none")") }
+                    for s in l.sessions { debugTrace("ledgerCheck: session \(s.id) msgs=\(s.messageCount) in=\(s.usage.inputTokens) out=\(s.usage.outputTokens) cacheRead=\(s.usage.cacheReadInputTokens) cacheCreate=\(s.usage.cacheCreationInputTokens) model=\(s.models.joined(separator: "|")) attribution=\(ws.optimizer.attribution[s.id].map { a -> String in switch a { case .linked(let r, let t, _, let lc): "linked(record=\(r) task=\(t ?? "none") lifecycle=\(lc.rawValue))"; case .unmatched: "unmatched"; case .ambiguous(let ids): "ambiguous(\(ids.count))"; case .detectedInTerminal: "detectedInTerminal" } } ?? "none")") }
                     debugTrace("ledgerCheck: launchesWithoutTranscript=\(ws.optimizer.launchesWithoutTranscript.count) agentRecordsWithSessionID=\(self.agentSessions.records(forProject: ws.projectPath).filter { $0.providerSessionID != nil }.count)")
                     for u in l.unavailable { debugTrace("ledgerCheck: unavailable \(u.id): \(u.reason)") }
                 case .unavailable(let reason): debugTrace("ledgerCheck: unavailable: \(reason) elapsedMs=\(ms)")
@@ -1173,11 +1194,21 @@ final class AppModel {
 
     /// Open terminal windows for menus, sorted by title: (window id, "folder · 2 panes").
     var standaloneWindowTitles: [(id: UUID, title: String)] {
-        standaloneWindowPanes.compactMap { id, panes in
-            guard let first = panes.first, let t = standaloneTerminals[first] else { return nil }
-            let name = URL(fileURLWithPath: t.projectPath).lastPathComponent
-            return (id, panes.count > 1 ? "\(name) · \(panes.count) panes" : name)
-        }.sorted { $0.title < $1.title }
+        standaloneWindowPanes.keys.compactMap { id in standaloneWindowTitle(id).map { (id, $0) } }.sorted { $0.title < $1.title }
+    }
+
+    /// A terminal window's title from where its shells are now (each pane's current folder, deduplicated),
+    /// not the page that happened to be active when it opened (owner 2026-12-03).
+    func standaloneWindowTitle(_ window: UUID) -> String? {
+        guard let panes = standaloneWindowPanes[window], !panes.isEmpty else { return nil }
+        var names: [String] = []
+        for p in panes {
+            guard let t = standaloneTerminals[p] else { continue }
+            let dir = t.context?.currentDirectory ?? t.projectPath
+            let name = dir == NSHomeDirectory() ? "~" : URL(fileURLWithPath: dir).lastPathComponent
+            if !names.contains(name) { names.append(name) }
+        }
+        return names.isEmpty ? nil : names.joined(separator: " · ")
     }
 
     static func terminalWindowIdentifier(_ window: UUID) -> NSUserInterfaceItemIdentifier { .init("c2d.terminal.\(window.uuidString)") }
@@ -1186,7 +1217,14 @@ final class AppModel {
     func revealStandaloneWindow(_ window: UUID) {
         guard let w = NSApp.windows.first(where: { $0.identifier == Self.terminalWindowIdentifier(window) }) else { return }
         NSApp.activate(ignoringOtherApps: true)
+        w.tabGroup?.selectedWindow = w   // a background native tab becomes the visible one
         w.makeKeyAndOrderFront(nil)
+    }
+
+    /// Every terminal window to the front (one per native tab group), above other apps.
+    func revealAllStandaloneWindows() {
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.windows.filter { $0.tabbingIdentifier == "c2d.terminal" && $0.isVisible }.forEach { $0.orderFront(nil) }
     }
 
     /// Window closed: every pane's shell ends with it.

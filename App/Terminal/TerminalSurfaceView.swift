@@ -56,6 +56,9 @@ final class FocusableTerminalView: TerminalView {
 
 struct TerminalSurfaceView: NSViewRepresentable {
     let controller: TerminalPanelController
+    /// Settings → Terminal. Changing either re-runs `updateNSView`, which re-applies font and colours live.
+    @AppStorage(TerminalAppearance.fontKey) private var fontFamily = ""
+    @AppStorage(TerminalAppearance.sizeKey) private var fontSize = TerminalAppearance.defaultSize
 
     /// Scrollback lines kept per terminal. SwiftTerm's default is 500, which loses a build log; 10 000
     /// is the bound (Bible Part 4 §5.4). Memory stays bounded by this cap — see `docs/PERFORMANCE.md`.
@@ -68,7 +71,8 @@ struct TerminalSurfaceView: NSViewRepresentable {
         let override = UserDefaults.standard.integer(forKey: "c2dScrollbackLines")
         if override > 0 { return override }
         #endif
-        return scrollbackLines
+        let chosen = UserDefaults.standard.integer(forKey: "terminalScrollback")   // Settings → Terminal; new terminals only
+        return chosen > 0 ? min(chosen, 100_000) : scrollbackLines
     }
 
     /// SwiftUI owns this throwaway container; the panel-owned `TerminalView` is moved into it as a
@@ -90,6 +94,7 @@ struct TerminalSurfaceView: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         let container = Container()
         let term = controller.hostedView ?? makeTerminal()
+        TerminalAppearance.apply(to: term, family: fontFamily, size: fontSize)   // a re-parented terminal may have missed a change
         term.frame = container.bounds
         if term.superview !== container { term.removeFromSuperview(); container.addSubview(term) }
         container.needsLayout = true
@@ -112,10 +117,7 @@ struct TerminalSurfaceView: NSViewRepresentable {
             guard let fresh, event.window?.firstResponder === fresh else { return event }
             return handleEditingKey(event, view: fresh, controller: controller) ? nil : event
         }
-        fresh.nativeBackgroundColor = NSColor(hex: 0x0B0E16)
-        fresh.nativeForegroundColor = NSColor(hex: 0xE8EAF1)
-        fresh.caretColor = NSColor(hex: 0x7C6CF0)
-        fresh.font = NSFont.monospacedSystemFont(ofSize: 12.5, weight: .regular)
+        TerminalAppearance.apply(to: fresh, family: fontFamily, size: fontSize)
         // Cmd-click opens detected file paths and URLs (Bible Part 5 §7.3). Detection runs on hover/click,
         // never on the output stream, so it adds no cost to rendering.
         fresh.linkReporting = .implicit
@@ -125,11 +127,45 @@ struct TerminalSurfaceView: NSViewRepresentable {
         return fresh
     }
 
-    func updateNSView(_ nsView: NSView, context: Context) {}
+    func updateNSView(_ nsView: NSView, context: Context) {
+        _ = ThemeManager.shared.selectedID   // observed: a theme switch re-runs this
+        if let term = nsView.subviews.first as? TerminalView { TerminalAppearance.apply(to: term, family: fontFamily, size: fontSize) }
+    }
 
     static func dismantleNSView(_ container: NSView, coordinator: ()) {
         // Tab switch: lift the persistent terminal out of the dying container so it survives for the
         // next tab (the controller still owns it). It is released in `detach()` when the panel closes.
         container.subviews.compactMap { $0 as? TerminalView }.forEach { $0.removeFromSuperview() }
+    }
+}
+
+/// Terminal font and colours from Settings and the active theme. Only fixed-pitch fonts are accepted; anything
+/// else (or a font that is not installed) falls back to the system monospaced font.
+enum TerminalAppearance {
+    static let fontKey = "terminalFontFamily", sizeKey = "terminalFontSize"
+    static let defaultSize = 12.5
+
+    static func font(family: String, size: Double) -> NSFont {
+        let size = CGFloat(min(max(size, 8), 32))
+        if !family.isEmpty, let f = NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: size), f.isFixedPitch { return f }
+        return NSFont.monospacedSystemFont(ofSize: size, weight: .regular)
+    }
+
+    /// Fixed-pitch families installed on this Mac (and registered by extensions), sorted.
+    static func monospacedFamilies() -> [String] {
+        let names = NSFontManager.shared.availableFontNames(with: .fixedPitchFontMask) ?? []
+        return Array(Set(names.compactMap { NSFont(name: $0, size: 12)?.familyName }.filter { !$0.hasPrefix(".") })).sorted()
+    }
+
+    @MainActor static func apply(to term: TerminalView, family: String, size: Double) {
+        let theme = ThemeManager.shared.selected
+        let font = font(family: family, size: size)
+        if term.font != font { term.font = font }
+        // The terminal stays dark in light themes (Daylight's terminalBackground is dark), so its text stays light there.
+        let bg = NSColor(theme.palette.terminalBackground)
+        let fg = theme.isDark ? NSColor(theme.palette.textPrimary) : NSColor(hex: 0xE8EAF1)
+        if term.nativeBackgroundColor != bg { term.nativeBackgroundColor = bg }
+        if term.nativeForegroundColor != fg { term.nativeForegroundColor = fg }
+        term.caretColor = NSColor(theme.palette.accent)
     }
 }

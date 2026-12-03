@@ -46,10 +46,14 @@ final class OptimizerController {
     var isEnabled: Bool { app.optimizerEnabled }
     /// Sessions launched from C2D (TS-2 link by the `--session-id` C2D chose), newest first. The popover counts only
     /// these (owner 2026-10-30); a session started in another terminal is the user's, not C2D's.
+    /// Since 2026-12-03 also sessions typed by hand in any C2D terminal (owner), including ones whose folder is another project.
     var c2dSessions: [TranscriptSession] {
-        guard case .available(let l)? = ledger else { return [] }
-        return l.sessions.filter { if case .linked? = attribution[$0.id] { return true }; return false }
+        let here: [TranscriptSession] = { if case .available(let l)? = ledger { return l.sessions }; return [] }()
+        return (here.filter { attribution[$0.id]?.ranInC2D == true } + typedElsewhere)
+            .sorted { ($0.lastTimestamp ?? .distantPast) > ($1.lastTimestamp ?? .distantPast) }
     }
+    /// Hand-typed sessions in C2D terminals whose transcripts live under another folder than this page's.
+    private(set) var typedElsewhere: [TranscriptSession] = []
     /// Provider-reported totals over the C2D-launched sessions; nil until read, when unavailable, or with none. Usage, never savings.
     var usage: ProviderUsage? { c2dSessions.isEmpty ? nil : c2dSessions.map(\.usage).reduce(ProviderUsage(), +) }
     /// TSD-06 boundary for the totals: "verified" when every counted session's CLI version was hand-verified, otherwise
@@ -96,7 +100,7 @@ final class OptimizerController {
         if !app.optimizerEnabled { return "Token Saver is off; transcripts are not read." }
         if ledgerLoading { return "Reading Claude Code transcripts…" }
         if case .unavailable(let reason)? = ledger { return reason }
-        if ledger != nil { return "No Claude session launched from C2D in this project yet." }
+        if ledger != nil { return app.countTypedClaude ? "No Claude session has run in a C2D terminal yet." : "No Claude session launched from C2D in this project yet." }
         return "Not read yet."
     }
 
@@ -116,11 +120,27 @@ final class OptimizerController {
         ledgerScannedAt = Date()
         let sessions: [TranscriptSession] = { if case .available(let l)? = ledger { return l.sessions }; return [] }()
         let records = app.agentSessions.records(forProject: projectPath)
-        attribution = SessionAttributor.attribute(sessions: sessions, agentRecords: records)
+        let detected = app.countTypedClaude ? app.detectedClaudeSessions : [:]
+        var attr = SessionAttributor.attribute(sessions: sessions, agentRecords: records, detectedIDs: Set(detected.keys))
+        // Typed sessions in other folders: read only those folders, keep only the detected ids.
+        let here = Set(sessions.map(\.id))
+        let otherFolders = Set(detected.filter { !here.contains($0.key) }.map(\.value)).subtracting([path])
+        let ids = Set(detected.keys)
+        typedElsewhere = await Task.detached(priority: .userInitiated) { () -> [TranscriptSession] in
+            otherFolders.flatMap { dir -> [TranscriptSession] in
+                guard case .available(let l) = ClaudeTranscriptReader.read(projectPath: dir) else { return [] }
+                return l.sessions.filter { ids.contains($0.id.lowercased()) }
+            }
+        }.value
+        for s in typedElsewhere { attr[s.id] = .detectedInTerminal }
+        attribution = attr
         launchesWithoutTranscript = SessionAttributor.launchesWithoutTranscript(sessions: sessions, agentRecords: records)
         // RTK rows only while a C2D-launched session was running (approximate: RTK keeps no session id). C2D fold events
         // need no filter: the fold hook rides only on C2D launches. A store error means no C2D rows, never a guess.
-        let windows = c2dSessions.compactMap { s in s.firstTimestamp.flatMap { f in s.lastTimestamp.map { f...$0 } } }
+        // Only sessions in this page's folder: RTK rows are filtered by this folder, so another folder's session window
+        // would match unrelated rows here. Typed sessions elsewhere count in usage; their savings show on their own folder's page.
+        let local = Set(typedElsewhere.map(\.id))
+        let windows = c2dSessions.filter { !local.contains($0.id) }.compactMap { s in s.firstTimestamp.flatMap { f in s.lastTimestamp.map { f...$0 } } }
         gain = await Task.detached(priority: .userInitiated) { () -> UnifiedGain in
             let folder = ClaudeTranscriptReader.projectFolderName(for: path)
             let events = (try? OptimizationStore.standardPath()).flatMap { try? OptimizationStore(path: $0) }

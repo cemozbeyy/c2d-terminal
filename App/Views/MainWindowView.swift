@@ -62,7 +62,7 @@ struct MainWindowView: View {
         case .agents: AgentsDestinationView()
         case .tasks: IncomingPlaceholderView(title: "Tasks", symbol: "checklist")   // being redesigned; TasksController and its data stay
         case .marketplace: MarketplaceView()
-        case .settings: SettingsPlaceholderView()
+        case .settings: SettingsView()
         }
     }
 }
@@ -167,6 +167,7 @@ struct TopBar: View {
                 .padding(3)
                 .background(Theme.elevated, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
 
+
                 Menu {
                     ForEach(LayoutPreset.allCases, id: \.self) { p in Button(p.displayName) { ws.apply(p) } }
                     Divider()
@@ -174,7 +175,8 @@ struct TopBar: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "rectangle.3.group").foregroundStyle(Theme.textSecondary)
-                        Text("Custom layout")   // owner rule (2026-10-25): the label never changes to the preset name.font(Theme.Typography.body).fontWeight(.medium).foregroundStyle(Theme.textSecondary)
+                        // owner rule (2026-10-25): the label never changes to the preset name
+                        Text("Custom layout").font(Theme.Typography.body).fontWeight(.medium).foregroundStyle(Theme.textSecondary)
                         Image(systemName: "chevron.down").font(Theme.Typography.micro).fontWeight(.bold).foregroundStyle(Theme.textMuted)
                     }
                 }
@@ -196,6 +198,24 @@ struct TopBar: View {
             } else {
                 Text("C2D Terminal").font(Theme.Typography.title2).fontWeight(.semibold)
             }
+                // Terminal windows can end up behind other apps; this brings them back from the main window.
+                let termWindows = model.standaloneWindowTitles
+                if !termWindows.isEmpty {
+                    Menu {
+                        ForEach(termWindows, id: \.id) { w in Button(w.title) { model.revealStandaloneWindow(w.id) } }
+                        Divider()
+                        Button("Bring All to Front") { model.revealAllStandaloneWindows() }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "macwindow.on.rectangle").foregroundStyle(Theme.textSecondary)
+                            Text("\(termWindows.count) window\(termWindows.count == 1 ? "" : "s")").font(Theme.Typography.body).foregroundStyle(Theme.textSecondary)
+                        }
+                    } primaryAction: {
+                        if termWindows.count == 1 { model.revealStandaloneWindow(termWindows[0].id) } else { model.revealAllStandaloneWindows() }
+                    }
+                    .menuStyle(.borderlessButton).fixedSize().clickCursor()
+                    .help("Bring terminal windows to the front (click), or pick one (arrow)")
+                }
 
             Spacer(minLength: Theme.space2)
 
@@ -256,7 +276,9 @@ struct TopBar: View {
                 }
                 .task {   // `-c2dPopoverSnapshot <png>`: the popover view drawn offscreen after 12 s (a transient popover closes while the app is inactive)
                     guard let path = UserDefaults.standard.string(forKey: "c2dPopoverSnapshot") else { return }
-                    try? await Task.sleep(for: .seconds(12))
+                    let delay = UserDefaults.standard.double(forKey: "c2dPopoverSnapshotDelay")   // live runs need longer than 12 s
+                    try? await Task.sleep(for: .seconds(delay > 0 ? delay : 12))
+                    await ws.optimizer.loadLedger()
                     let host = NSHostingView(rootView: OptimizerPopover(workspace: ws).environment(model).buttonStyle(.clickDefault))
                     host.frame.size = host.fittingSize
                     let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
@@ -362,24 +384,6 @@ struct IncomingPlaceholderView: View {
     }
 }
 
-struct SettingsPlaceholderView: View {
-    @Environment(AppModel.self) private var model
-    @State private var autoUpdates = AppUpdater.shared.automaticallyChecks
-    var body: some View {
-        @Bindable var model = model
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Settings").font(.title2)
-            Toggle("Developer Mode — show process ids, session ids and paths", isOn: $model.developerMode).clickCursor()
-            Toggle("Automatically check for updates (once a day)", isOn: $autoUpdates).clickCursor()
-                .disabled(!AppUpdater.shared.isRunning)
-                .onChange(of: autoUpdates) { _, on in AppUpdater.shared.automaticallyChecks = on }
-            Text("Appearance, shortcuts, terminal defaults and privacy controls arrive with their features. Only settings that work today are listed here.")
-                .font(.caption).foregroundStyle(Theme.textSecondary)
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-}
 
 /// Token Saver card behind the top-bar gauge: on/off, provider-reported usage, then the unified engine and its estimated savings.
 struct OptimizerPopover: View {
@@ -414,13 +418,13 @@ struct OptimizerPopover: View {
                 savedCard(g)
 
                 // Input/output: provider-reported (Claude Code transcripts of this project).
-                sectionTitle("Claude sessions launched from C2D")
+                sectionTitle("Claude sessions in C2D")
                 let u = workspace.optimizer.usage
                 // Lead with fresh input; cache re-reads (most of the total, billed far lower) only in the detail (owner 2026-10-30).
                 MetricRow(label: "Input", value: u.map { TokenSaverFormat.count($0.inputTokens + $0.cacheCreationInputTokens) } ?? "—",
                           detail: u.map { "+ \(TokenSaverFormat.count($0.cacheReadInputTokens)) re-read from cache" } ?? workspace.optimizer.usageNote,
                           valueMuted: u == nil,
-                          help: "Fresh input tokens (new + written to cache) Claude read in the \(workspace.optimizer.c2dSessions.count) session(s) launched from C2D in this project, provider-reported. Sessions started in another terminal are not counted. Each turn re-sends the whole conversation; those re-sent tokens are cache reads, billed far below fresh input.")
+                          help: "Fresh input tokens (new + written to cache) Claude read in the \(workspace.optimizer.c2dSessions.count) session(s) that ran in C2D (launched from C2D, or typed by hand in a C2D terminal), provider-reported. Sessions started in another app are not counted. Each turn re-sends the whole conversation; those re-sent tokens are cache reads, billed far below fresh input.")
                 MetricRow(label: "Output", value: u.map { TokenSaverFormat.count($0.outputTokens) } ?? "—",
                           valueMuted: u == nil,
                           help: u == nil ? nil : "Tokens Claude wrote, provider-reported" + (workspace.optimizer.usageFormatTag.map { " · \($0)" } ?? "") + ".")
@@ -430,6 +434,7 @@ struct OptimizerPopover: View {
                     let s = n.session
                     let origin: String = switch n.attribution {
                         case .linked: "launched from C2D"
+                        case .detectedInTerminal: "typed in a C2D terminal"
                         case .unmatched: "not launched from C2D"
                         case .ambiguous: "launch ambiguous"
                     }
@@ -498,7 +503,7 @@ struct OptimizerPopover: View {
                     .font(Theme.Typography.metadata).foregroundStyle(Theme.textMuted)
             } else {
                 Text("Not active").font(.system(size: 18, weight: .semibold)).foregroundStyle(tint)
-                Text(workspace.optimizer.ledger != nil && workspace.optimizer.c2dSessions.isEmpty ? "No Claude session launched from C2D yet."
+                Text(workspace.optimizer.ledger != nil && workspace.optimizer.c2dSessions.isEmpty ? "No Claude session in C2D yet."
                      : g.map { if case .unavailable(let why) = $0.rtk { return "No C2D fold events; RTK not included: \(why)" }; return "No filtered output recorded yet." } ?? "Reading…")
                     .font(Theme.Typography.metadata).foregroundStyle(Theme.textMuted).fixedSize(horizontal: false, vertical: true)
             }
@@ -507,7 +512,7 @@ struct OptimizerPopover: View {
         .padding(Theme.space3)
         .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(tint.opacity(0.25)))
-        .help("Estimated tokens kept out of Claude's context in sessions launched from C2D: bytes/4 of the output each engine removed, from each engine's own count. Not provider-reported or verified. RTK rows are matched by time to when a C2D session ran (RTK records no session), so another agent in this folder at the same time would count too. C2D fold counts are emitted; delivery to the model is not proven.")
+        .help("Estimated tokens kept out of Claude's context in Claude sessions that ran in C2D: bytes/4 of the output each engine removed, from each engine's own count. Not provider-reported or verified. RTK rows are matched by time to when a C2D session ran (RTK records no session), so another agent in this folder at the same time would count too. C2D fold counts are emitted; delivery to the model is not proven.")
     }
 }
 
