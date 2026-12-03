@@ -67,15 +67,14 @@ import Testing
         // Off adds nothing: only --session-id, --settings and the task, as before ADR-044.
         #expect(plain.arguments.count == 5 && plain.arguments.last == "t")
         #expect(TokenSaverLevers.off.launchArguments.isEmpty && TokenSaverLevers.off.environment(inherited: [:]).isEmpty)
-        let on = TokenSaverLevers(noMCP: true, noSkills: true, preferRead: true, effort: "low", compactWindow: 200_000)
+        let on = TokenSaverLevers(noMCP: true, noSkills: true, compactWindow: 200_000)
         let plan = try AgentLaunchPlan.make(provider: .claudeCode, executablePath: "/bin/ls", projectPath: dir.path, workingDirectory: dir.path, task: "t", levers: on)
         #expect(plan.arguments.contains("--strict-mcp-config") && plan.arguments.contains("--disable-slash-commands"))
         #expect(plan.arguments.last == "t", "the prompt stays the trailing positional")
-        let i = try #require(plan.arguments.firstIndex(of: "--append-system-prompt"))
-        #expect(plan.arguments[i + 1] == TokenSaverLevers.readSteer)
-        #expect(on.environment(inherited: [:]) == ["CLAUDE_CODE_EFFORT_LEVEL": "low", "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200000"])
-        #expect(on.environment(inherited: ["CLAUDE_CODE_EFFORT_LEVEL": "high"]) == ["CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200000"])
-        #expect(TokenSaverLevers(effort: "turbo", compactWindow: 5).environment(inherited: [:]).isEmpty, "unknown values are dropped")
+        #expect(!plan.arguments.contains("--append-system-prompt"))
+        #expect(on.environment(inherited: [:]) == ["CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200000"])
+        #expect(on.environment(inherited: ["CLAUDE_CODE_AUTO_COMPACT_WINDOW": "300000"]).isEmpty, "the user's own value wins")
+        #expect(TokenSaverLevers(compactWindow: 5).environment(inherited: [:]).isEmpty, "unknown values are dropped")
     }
 
     @Test func activityHookSettingsAreValidAndQuoteThePath() throws {
