@@ -447,6 +447,12 @@ struct OptimizerPopover: View {
                               value: s.lastContextTokens > 0 ? TokenSaverFormat.count(s.lastContextTokens) : "—",
                               detail: "peak \(TokenSaverFormat.count(s.peakContextTokens)) · newest session, \(when)",
                               help: "Size of one request in the newest session (\(origin)), provider-reported: the last and the largest. Not a share of the totals above. \(format).")
+                    // Research item 7 (measure only): Claude's prompt cache lives 1 hour on subscriptions, so the next reply after a
+                    // longer pause writes the whole context again. Sizes are provider-reported; the TTL is Claude's documented default.
+                    if let last = s.lastTimestamp, Date().timeIntervalSince(last) > 3600, s.lastContextTokens > 0 {
+                        Text("Idle over 1 hour: its cache has likely expired, so the next reply re-writes about \(TokenSaverFormat.count(s.lastContextTokens)) tokens. Starting fresh with a short summary costs less.")
+                            .font(Theme.Typography.metadata).foregroundStyle(Theme.warning).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
 
                 Divider()
