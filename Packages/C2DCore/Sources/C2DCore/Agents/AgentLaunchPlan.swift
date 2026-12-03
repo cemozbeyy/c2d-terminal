@@ -16,7 +16,7 @@ public struct AgentLaunchPlan: Hashable, Sendable {
     public let providerSessionID: String?
 
     public static func make(provider: AgentProvider, executablePath: String, projectPath: String, workingDirectory: String, task: String?,
-                            tokenSaverHook: TokenSaverLaunchHook? = nil) throws -> AgentLaunchPlan {
+                            tokenSaverHook: TokenSaverLaunchHook? = nil, levers: TokenSaverLevers = .off) throws -> AgentLaunchPlan {
         var isDir: ObjCBool = false
         guard FileManager.default.fileExists(atPath: workingDirectory, isDirectory: &isDir), isDir.boolValue, access(workingDirectory, X_OK) == 0 else {
             throw AgentError.invalidWorkingDirectory(workingDirectory)
@@ -31,7 +31,8 @@ public struct AgentLaunchPlan: Hashable, Sendable {
             // Activity hooks (working / waiting / done) for the desktop pet; see AgentActivity. No rewrite, no allow rule (ADR-034);
             // the fold hook only when `TokenSaverLaunchHook.decide` said so.
             try? FileManager.default.createDirectory(at: AgentActivity.directory(), withIntermediateDirectories: true)
-            arguments = ["--settings", AgentActivity.hookSettings(stateFile: AgentActivity.stateFile(sessionID: sessionID).path, tokenSaverHook: tokenSaverHook)] + arguments
+            arguments = ["--settings", AgentActivity.hookSettings(stateFile: AgentActivity.stateFile(sessionID: sessionID).path, tokenSaverHook: tokenSaverHook)]
+                + levers.launchArguments + arguments   // ADR-044, empty unless the user turned a lever on
         }
         return AgentLaunchPlan(provider: provider, executable: executablePath, arguments: arguments,
                                projectPath: projectPath, workingDirectory: workingDirectory, task: task, environmentAdditions: [:],

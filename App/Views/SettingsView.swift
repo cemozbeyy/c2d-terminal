@@ -1,3 +1,4 @@
+import C2DCore
 import AppKit
 import SwiftUI
 
@@ -164,6 +165,34 @@ struct SettingsView: View {
                 #endif
                 row("Sessions seen in C2D terminals", "\(model.detectedClaudeSessions.count) remembered (newest 300).") { EmptyView() }
             }
+            group("Lean sessions (new sessions only, all off by default)") {
+                toggle("Leave MCP servers out",
+                       "Claude launched from C2D starts with no MCP servers or connectors. Measured 2026-12-04 (Claude Code 2.1.336): start-up context 43.1K → 34.3K tokens per call. Turn off when a session needs a connector.",
+                       $model.leverNoMCP)
+                toggle("Leave skills and slash commands out",
+                       "Claude launched from C2D starts without skills or /commands. With MCP also off: start-up context 43.1K → 29.1K tokens per call. On a short Opus fix task (n=3 each, all passed) usage cost fell 55%; in long sessions the share is smaller, since the start-up part is fixed.",
+                       $model.leverNoSkills)
+                toggle("Ask Claude to read files with Read, not cat",
+                       "Adds one line to the system prompt of Claude launched from C2D. Bash file reads were 7% of cached context in this Mac's history. On a short Opus fix task (n=3) it made no difference.",
+                       $model.leverPreferRead)
+                row("Effort", "Sets CLAUDE_CODE_EFFORT_LEVEL in C2D shells, so a claude you type gets it too. Lower effort means less thinking. On a short Opus fix task (n=3, all passed), Low wrote 15% less output but cost 3% more overall. Not a saving there.") {
+                    Picker("", selection: $model.leverEffort) {
+                        Text("Claude's default").tag("")
+                        ForEach(TokenSaverLevers.efforts, id: \.self) { Text($0.capitalized).tag($0) }
+                    }
+                    .labelsHidden().frame(width: 150).clickCursor()
+                }
+                row("Compact sooner", "Sets CLAUDE_CODE_AUTO_COMPACT_WINDOW in C2D shells. Every reply re-reads the whole context, so a smaller window re-reads less, but Claude summarizes older turns sooner. Savings not measured yet.") {
+                    Picker("", selection: $model.leverCompactWindow) {
+                        Text("Claude's default").tag(0)
+                        ForEach(TokenSaverLevers.compactWindows, id: \.self) { Text("\($0 / 1000)K tokens").tag($0) }
+                    }
+                    .labelsHidden().frame(width: 150).clickCursor()
+                }
+                Text("A value you already set in your own environment always wins. Nothing is written to Claude's settings files.")
+                    .font(.caption).foregroundStyle(Theme.textMuted)
+            }
+            .disabled(!model.optimizerEnabled)
 
         case .extensions:
             group("Your extensions") {

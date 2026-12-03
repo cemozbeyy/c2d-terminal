@@ -116,6 +116,19 @@ final class AppModel {
                                     helperPath: Bundle.main.url(forAuxiliaryExecutable: "c2d-token-helper")?.path,
                                     ledgerPath: try? OptimizationStore.standardPath(), projectPath: projectPath)
     }
+    /// ADR-044 launch levers, all opt-in. New sessions only; `.off` while Token Saver is off.
+    var leverNoMCP: Bool = UserDefaults.standard.bool(forKey: "tokenSaverNoMCP") { didSet { UserDefaults.standard.set(leverNoMCP, forKey: "tokenSaverNoMCP") } }
+    var leverNoSkills: Bool = UserDefaults.standard.bool(forKey: "tokenSaverNoSkills") { didSet { UserDefaults.standard.set(leverNoSkills, forKey: "tokenSaverNoSkills") } }
+    var leverPreferRead: Bool = UserDefaults.standard.bool(forKey: "tokenSaverPreferRead") { didSet { UserDefaults.standard.set(leverPreferRead, forKey: "tokenSaverPreferRead") } }
+    /// "" = Claude's default.
+    var leverEffort: String = UserDefaults.standard.string(forKey: "tokenSaverEffort") ?? "" { didSet { UserDefaults.standard.set(leverEffort, forKey: "tokenSaverEffort") } }
+    /// 0 = Claude's default.
+    var leverCompactWindow: Int = UserDefaults.standard.integer(forKey: "tokenSaverCompactWindow") { didSet { UserDefaults.standard.set(leverCompactWindow, forKey: "tokenSaverCompactWindow") } }
+    var tokenSaverLevers: TokenSaverLevers {
+        guard optimizerEnabled else { return .off }
+        return TokenSaverLevers(noMCP: leverNoMCP, noSkills: leverNoSkills, preferRead: leverPreferRead,
+                                effort: leverEffort.isEmpty ? nil : leverEffort, compactWindow: leverCompactWindow == 0 ? nil : leverCompactWindow)
+    }
     /// Token Saver also counts a `claude` typed by hand in a C2D terminal (id read from Claude's own session file). On by default.
     var countTypedClaude: Bool = (UserDefaults.standard.object(forKey: "tokenSaverCountTypedClaude") as? Bool) ?? true {
         didSet { UserDefaults.standard.set(countTypedClaude, forKey: "tokenSaverCountTypedClaude") }
@@ -269,7 +282,7 @@ final class AppModel {
                 }
                 do {
                     let plan = try AgentLaunchPlan.make(provider: provider, executablePath: path, projectPath: ws.projectPath, workingDirectory: ws.projectPath, task: nil,
-                                                        tokenSaverHook: self.tokenSaverHookDecision(projectPath: ws.projectPath).hook)
+                                                        tokenSaverHook: self.tokenSaverHookDecision(projectPath: ws.projectPath).hook, levers: self.tokenSaverLevers)
                     ws.launchAgent(plan)
                     debugTrace("c2dLaunchAgent: launched \(plan.executable) \(plan.arguments)")
                     // `-c2dAgentPrompt "<text>"` types it + Enter after 10 s; `-c2dScreenDump <file>` writes the

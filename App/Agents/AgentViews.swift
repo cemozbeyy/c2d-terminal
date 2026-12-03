@@ -93,7 +93,7 @@ struct AgentLaunchSheet: View {
     private var plan: AgentLaunchPlan? {
         guard let path = model.providerPaths[providerID] else { return nil }
         return try? AgentLaunchPlan.make(provider: provider, executablePath: path, projectPath: workspace.projectPath, workingDirectory: directory, task: task.isEmpty ? nil : task,
-                                         tokenSaverHook: model.tokenSaverHookDecision(projectPath: workspace.projectPath).hook)
+                                         tokenSaverHook: model.tokenSaverHookDecision(projectPath: workspace.projectPath).hook, levers: model.tokenSaverLevers)
     }
 
     var body: some View {
