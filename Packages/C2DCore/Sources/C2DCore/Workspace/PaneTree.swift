@@ -14,16 +14,38 @@ public indirect enum PaneTree: Hashable, Sendable {
 
     /// Adds `new` right of (or below) `target`. Joins the parent split when it already runs that way,
     /// otherwise wraps `target` in a new split — so repeated ⌘D gives even columns, not a staircase.
-    public func inserting(_ new: PanelID, beside target: PanelID, down: Bool) -> PaneTree {
+    /// `before`: left of (or above) `target` instead.
+    public func inserting(_ new: PanelID, beside target: PanelID, down: Bool, before: Bool = false) -> PaneTree {
         switch self {
         case .pane(let p):
-            return p == target ? .split(down: down, [self, .pane(new)]) : self
+            return p == target ? .split(down: down, before ? [.pane(new), self] : [self, .pane(new)]) : self
         case .split(let d, var kids):
             if d == down, let i = kids.firstIndex(of: .pane(target)) {
-                kids.insert(.pane(new), at: i + 1)
+                kids.insert(.pane(new), at: before ? i : i + 1)
                 return .split(down: d, kids)
             }
-            return .split(down: d, kids.map { $0.inserting(new, beside: target, down: down) })
+            return .split(down: d, kids.map { $0.inserting(new, beside: target, down: down, before: before) })
+        }
+    }
+
+    public enum Edge: String, Sendable, CaseIterable { case left, right, top, bottom }
+
+    /// Drag-and-drop: `pane` leaves its place and lands on `edge` of `target`. Unknown ids or a drop on itself change nothing.
+    public func moving(_ pane: PanelID, to edge: Edge, of target: PanelID) -> PaneTree {
+        guard pane != target, panes.contains(pane), panes.contains(target), let rest = removing(pane) else { return self }
+        return rest.inserting(pane, beside: target, down: edge == .top || edge == .bottom, before: edge == .left || edge == .top)
+    }
+
+    /// Drag-and-drop onto a pane's centre: the two panes trade places; the shape of the layout stays.
+    public func swapping(_ a: PanelID, _ b: PanelID) -> PaneTree {
+        guard a != b, panes.contains(a), panes.contains(b) else { return self }
+        return relabeled(a, b)
+    }
+
+    private func relabeled(_ a: PanelID, _ b: PanelID) -> PaneTree {
+        switch self {
+        case .pane(let p): return .pane(p == a ? b : p == b ? a : p)
+        case .split(let d, let kids): return .split(down: d, kids.map { $0.relabeled(a, b) })
         }
     }
 
