@@ -172,16 +172,6 @@ struct SettingsView: View {
                 toggle("Leave skills and slash commands out",
                        "Claude launched from C2D starts without skills and without slash commands, including built-ins such as /compact, /clear and /context. On the Mac we measured, with MCP also off, start-up context went from 43.1K to 29.1K tokens per call, and a short Opus fix task (n=3 each, all passed) used 55% less. In long sessions the share is smaller, since the start-up part is fixed.",
                        $model.leverNoSkills)
-                toggle("Ask Claude to read files with Read, not cat",
-                       "Adds one line to the system prompt of Claude launched from C2D. On a short Opus fix task (n=3) it made no difference.",
-                       $model.leverPreferRead)
-                row("Effort", "Sets CLAUDE_CODE_EFFORT_LEVEL in C2D shells, so a claude you type gets it too. Lower effort means less thinking. On a short Opus fix task (n=3, all passed), Low wrote 15% less output but cost 3% more overall. Not a saving there.") {
-                    Picker("", selection: $model.leverEffort) {
-                        Text("Claude's default").tag("")
-                        ForEach(TokenSaverLevers.efforts, id: \.self) { Text($0.capitalized).tag($0) }
-                    }
-                    .labelsHidden().frame(width: 150).clickCursor()
-                }
                 row("Compact sooner", "Sets CLAUDE_CODE_AUTO_COMPACT_WINDOW in C2D shells. Every reply re-reads the whole context, so a smaller window re-reads less, but Claude summarizes older turns sooner. Savings not measured yet.") {
                     Picker("", selection: $model.leverCompactWindow) {
                         Text("Claude's default").tag(0)
