@@ -166,12 +166,17 @@ struct C2DTerminalApp: App {
                 Button("Open Project…") { model.promptOpenProject() }
                     .keyboardShortcut("o", modifiers: .command)
                 Button("Reopen Closed Terminal") {
-                    if let panes = model.takeRecentlyClosed() {
+                    // The key window decides: a terminal window reopens closed windows/panes, the main window its page's panels.
+                    let inTerminalWindow = NSApp.keyWindow?.tabbingIdentifier == "c2d.terminal"
+                    if let ws = model.workspace, !ws.recentlyClosed.isEmpty, !inTerminalWindow || model.recentlyClosed.isEmpty {
+                        model.destination = .workspace
+                        ws.reopenClosedTerminal()
+                    } else if let panes = model.takeRecentlyClosed() {
                         openWindow(id: "terminal", value: TerminalWindowRequest(directory: panes[0].directory, restore: panes))
                     }
                 }
                 .keyboardShortcut("t", modifiers: [.command, .shift])
-                .disabled(model.recentlyClosed.isEmpty)
+                .disabled(model.recentlyClosed.isEmpty && model.workspace?.recentlyClosed.isEmpty != false)
                 Button("New Terminal") { model.workspace?.newTerminal() }
                     .keyboardShortcut("t", modifiers: .command)
                     .disabled(model.workspace == nil)
@@ -231,6 +236,14 @@ struct C2DTerminalApp: App {
             }
             CommandGroup(after: .windowArrangement) {
                 Button(BuddyPet.shared.isVisible ? "Hide Buddy" : "Show Buddy") { BuddyPet.shared.toggle() }
+                    .keyboardShortcut("b", modifiers: [.command, .shift])
+                Divider()
+                // ⌥⌘1…⌥⌘6: the left rail's sections, top to bottom.
+                ForEach(Array(Destination.railItems.enumerated()), id: \.element) { i, d in
+                    Button("Go to \(d.label)") { model.selectRail(d) }
+                        .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: [.command, .option])
+                        .disabled((d == .workspace || d == .sourceControl) && model.workspace == nil)
+                }
                 Divider()
                 // ⌘1…⌘9 pick a tab of the key window's native tab group (terminal windows), like other terminals.
                 ForEach(1...9, id: \.self) { n in

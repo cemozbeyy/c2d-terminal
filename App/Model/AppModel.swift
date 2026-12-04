@@ -13,6 +13,8 @@ struct UserMessage: Identifiable, Equatable {
 enum Destination: String, CaseIterable, Identifiable {
     case projects, workspace, sourceControl, agents, tasks, marketplace, settings
     var id: String { rawValue }
+    /// The left rail, top to bottom. Tasks screen is being redesigned; tasks stay available as a workspace panel.
+    static var railItems: [Destination] { allCases.filter { $0 != .tasks } }
     var label: String {
         switch self {
         case .projects: "Projects"
@@ -1101,6 +1103,19 @@ final class AppModel {
     }
 
     /// Shows the page after/before the current one (wraps around).
+    /// A left-rail click (or ⌥⌘1…). Explorer and Git are the workspace's left sidebar (VS Code's activity bar), not full-screen pages.
+    func selectRail(_ d: Destination) {
+        if d == .sourceControl, let ws = workspace {
+            destination = .workspace
+            ws.toggleGitPanel()
+        } else if d == .workspace, let ws = workspace {
+            destination = .workspace
+            ws.showSidebar(.projectExplorer)
+        } else {
+            destination = d
+        }
+    }
+
     func cyclePage(by step: Int) {
         guard openWorkspaces.count > 1, let ws = workspace, let i = openWorkspaces.firstIndex(where: { $0 === ws }) else { return }
         showPage(openWorkspaces[(i + step + openWorkspaces.count) % openWorkspaces.count])

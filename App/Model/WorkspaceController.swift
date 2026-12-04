@@ -235,7 +235,8 @@ final class WorkspaceController {
         }
     }
 
-    func newTerminal(in group: NodeID? = nil, beside: NodeID? = nil, edge: DockEdge = .right) {
+    @discardableResult
+    func newTerminal(in group: NodeID? = nil, beside: NodeID? = nil, edge: DockEdge = .right) -> TerminalPanelController {
         let panel = Panel(kind: .terminal, title: "Terminal")
         mutate("new terminal") { layout in
             if let beside {
@@ -247,7 +248,7 @@ final class WorkspaceController {
                 layout.panels[panel.id] = panel
             }
         }
-        _ = terminal(for: panel.id, autoStart: true)
+        return terminal(for: panel.id, autoStart: true)
     }
 
     /// Adds a new panel of `kind` into `group` as a tab (what the group's "+" menu offers). A terminal
@@ -298,8 +299,29 @@ final class WorkspaceController {
         }
     }
 
+    /// Terminal panels closed on this page, newest last; ⌘⇧T brings the newest back. Memory only.
+    /// ponytail: comes back as a tab of its old group (or the first group), not at its old split position.
+    private(set) var recentlyClosed: [(group: NodeID?, pane: AppModel.SavedPane)] = []
+
+    /// ⌘⇧T: a fresh shell in the closed panel's last folder, resuming its Claude conversation if it had one.
+    func reopenClosedTerminal() {
+        guard let (group, pane) = recentlyClosed.popLast() else { return }
+        let t = newTerminal(in: group.flatMap { layout.groupIDs.contains($0) ? $0 : nil })
+        var input = ""
+        // Quoted for the shell; only an existing folder other than the project root.
+        if pane.directory != projectPath, FileManager.default.fileExists(atPath: pane.directory) {
+            input += "cd '\(pane.directory.replacingOccurrences(of: "'", with: "'\\''"))'\r"
+        }
+        if let id = pane.claudeSessionID, UUID(uuidString: id) != nil { input += "claude --resume \(id)\r" }   // a UUID only: typed into a shell
+        if !input.isEmpty { t.pendingInput = Data(input.utf8) }
+    }
+
     func close(_ panel: PanelID) {
         closeConfirmation = nil
+        if let t = terminals[panel] {
+            recentlyClosed.append((layout.group(containing: panel), AppModel.SavedPane(directory: t.resolutionDirectory, claudeSessionID: t.claudeSessionID)))
+            if recentlyClosed.count > 20 { recentlyClosed.removeFirst() }
+        }
         if let t = terminals.removeValue(forKey: panel) {
             Task { await t.terminateAndClose() }
         }
