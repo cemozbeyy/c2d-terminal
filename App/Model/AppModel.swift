@@ -55,7 +55,7 @@ final class AppModel {
     private(set) var providerStatuses: [String: AgentProviderStatus] = [:]
     private(set) var providerPaths: [String: String] = [:]
     private(set) var providersRefreshedAt: Date?
-    private(set) var workspace: WorkspaceController? { didSet { persistPages() } }
+    private(set) var workspace: WorkspaceController? { didSet { persistPages(); prewarmMCPProfile() } }
     /// Open "pages": one workspace per project, kept alive (sessions keep running) while another page
     /// is shown, so switching projects is a tab click — not a close/reopen through the Projects list.
     private(set) var openWorkspaces: [WorkspaceController] = [] { didSet { persistPages() } }
@@ -119,11 +119,17 @@ final class AppModel {
     /// ADR-044 launch levers, all opt-in. New sessions only; `.off` while Token Saver is off.
     var leverNoMCP: Bool = UserDefaults.standard.bool(forKey: "tokenSaverNoMCP") { didSet { UserDefaults.standard.set(leverNoMCP, forKey: "tokenSaverNoMCP") } }
     var leverNoSkills: Bool = UserDefaults.standard.bool(forKey: "tokenSaverNoSkills") { didSet { UserDefaults.standard.set(leverNoSkills, forKey: "tokenSaverNoSkills") } }
-    /// 0 = Claude's default.
-    var leverCompactWindow: Int = UserDefaults.standard.integer(forKey: "tokenSaverCompactWindow") { didSet { UserDefaults.standard.set(leverCompactWindow, forKey: "tokenSaverCompactWindow") } }
+    var leverHideRareTools: Bool = UserDefaults.standard.bool(forKey: "tokenSaverHideRareTools") { didSet { UserDefaults.standard.set(leverHideRareTools, forKey: "tokenSaverHideRareTools") } }
+    var leverMCPProfile: Bool = UserDefaults.standard.bool(forKey: "tokenSaverMCPProfile") { didSet { UserDefaults.standard.set(leverMCPProfile, forKey: "tokenSaverMCPProfile"); prewarmMCPProfile() } }
+    /// The first transcript scan takes seconds on a big project (2.7 s on 78 MB, Debug); later ones only stat files.
+    /// Done off the main actor so the launch sheet, which builds its plan while rendering, hits the cache.
+    private func prewarmMCPProfile() {
+        guard leverMCPProfile, let path = workspace?.projectPath else { return }
+        Task.detached(priority: .utility) { _ = MCPProfile.usedServers(projectPath: path) }
+    }
     var tokenSaverLevers: TokenSaverLevers {
         guard optimizerEnabled else { return .off }
-        return TokenSaverLevers(noMCP: leverNoMCP, shortSkillList: leverNoSkills, compactWindow: leverCompactWindow == 0 ? nil : leverCompactWindow)
+        return TokenSaverLevers(noMCP: leverNoMCP, shortSkillList: leverNoSkills, hideRareTools: leverHideRareTools, mcpProfile: leverMCPProfile)
     }
     /// Token Saver also counts a `claude` typed by hand in a C2D terminal (id read from Claude's own session file). On by default.
     var countTypedClaude: Bool = (UserDefaults.standard.object(forKey: "tokenSaverCountTypedClaude") as? Bool) ?? true {

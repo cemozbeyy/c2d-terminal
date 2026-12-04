@@ -25,7 +25,7 @@ public enum AgentActivity: String, Sendable, Equatable {
     /// hook and no `permissions` (ADR-034 retired the Token Saver command rewrite and its allow rule). With a
     /// `tokenSaverHook` (Debug, opt-in, see `TokenSaverLaunchHook.decide`), one more `PostToolUse` group for Bash runs
     /// the fold helper; without one the JSON is exactly what it always was.
-    public static func hookSettings(stateFile: String, tokenSaverHook: TokenSaverLaunchHook? = nil, extra: [String: Double] = [:]) -> String {
+    public static func hookSettings(stateFile: String, tokenSaverHook: TokenSaverLaunchHook? = nil, extra: [String: Any] = [:]) -> String {
         let quoted = shellQuoted(stateFile)
         var hooks: [String: Any] = [:]
         for (event, activity) in events {
