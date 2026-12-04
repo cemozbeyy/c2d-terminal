@@ -84,8 +84,19 @@ A calmer, more connected way to work with code and AI agents.
 - **Real terminals.** Every shell and agent runs in a genuine PTY (SwiftTerm on top of C2D's own PTY
   core) with your login shell, config and `PATH`. 10 000-line scrollback; the panel shows the
   kernel-reported working directory and foreground command.
-- **Claude Code sessions.** Launch Claude Code into a C2D-owned terminal for the current project,
-  optionally with a task as the first prompt. Each launch gets its own session id.
+- **Claude Code and Codex sessions.** Launch Claude Code into a C2D-owned terminal for the current
+  project, optionally with a task as the first prompt. Each launch gets its own session id. Codex can
+  be turned on in Settings → Agents; it starts as a plain interactive session and C2D does not track
+  its activity yet.
+- **Agent status at a glance.** A terminal running Claude Code shows what it is doing in its header
+  (working, done, needs you), also when you typed `claude` by hand (working and done). A dot on the
+  Agents rail sums it up, and the Agents screen lists every running agent and lets you resume an
+  earlier Claude conversation.
+- **Reopen closed terminals.** ⌘⇧T brings back the last closed terminal window or pane in its folder
+  and resumes the Claude conversation that was running there. Terminal windows come back the same way
+  at the next launch. The shells themselves still end when you quit.
+- **Quick terminal.** ⌃⌥T from any app brings a terminal window to the front or opens one in the
+  current project; press it again to hide C2D. Can be turned off in Settings.
 - **Editor and explorer.** File tree with file operations, a native text editor with syntax
   highlighting, go-to-line, project-wide search, and clickable `file:line` paths in terminal output.
 - **Git.** Status, diff, stage and unstage per file or per hunk, commit (optionally with a message
@@ -97,8 +108,8 @@ A calmer, more connected way to work with code and AI agents.
   Open it as a panel in the workspace; the separate Tasks screen is being redesigned.
 - **Command palette** (⌘K / ⌘P), four built-in themes including a light one, and a diagnostics
   export that redacts secrets and your username.
-- **Buddy.** A small desktop companion you can summon from the sidebar. Purely decorative: no chat,
-  no AI, no network.
+- **Buddy.** A small desktop companion you can summon from the sidebar. It shows when an agent is
+  working and waves when one is done. No chat, no AI, no network.
 - **Token Saver.** Free and optional, see below.
 
 ## Token Saver
