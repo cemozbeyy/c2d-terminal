@@ -66,18 +66,43 @@ import Testing
         let plain = try AgentLaunchPlan.make(provider: .claudeCode, executablePath: "/bin/ls", projectPath: dir.path, workingDirectory: dir.path, task: "t")
         // Off adds nothing: only --session-id, --settings and the task, as before ADR-044.
         #expect(plain.arguments.count == 5 && plain.arguments.last == "t")
-        #expect(TokenSaverLevers.off.launchArguments.isEmpty && TokenSaverLevers.off.environment(inherited: [:]).isEmpty)
-        let on = TokenSaverLevers(noMCP: true, shortSkillList: true, compactWindow: 200_000)
+        #expect(TokenSaverLevers.off.launchArguments.isEmpty && TokenSaverLevers.off.settingsAdditions.isEmpty)
+        let on = TokenSaverLevers(noMCP: true, shortSkillList: true, hideRareTools: true)
         let plan = try AgentLaunchPlan.make(provider: .claudeCode, executablePath: "/bin/ls", projectPath: dir.path, workingDirectory: dir.path, task: "t", levers: on)
         #expect(plan.arguments.contains("--strict-mcp-config") && !plan.arguments.contains("--disable-slash-commands"), "keeps /compact and /clear")
         let si = try #require(plan.arguments.firstIndex(of: "--settings"))
         let settings = try #require(try JSONSerialization.jsonObject(with: Data(plan.arguments[si + 1].utf8)) as? [String: Any])
         #expect(settings["skillListingBudgetFraction"] as? Double == TokenSaverLevers.skillListingBudgetFraction && settings["hooks"] != nil)
+        #expect((settings["permissions"] as? [String: Any])?["deny"] as? [String] == TokenSaverLevers.rareTools)
+        #expect(TokenSaverLevers(shortSkillList: true).settingsAdditions["permissions"] == nil, "off adds no deny rule")
         #expect(plan.arguments.last == "t", "the prompt stays the trailing positional")
         #expect(!plan.arguments.contains("--append-system-prompt"))
-        #expect(on.environment(inherited: [:]) == ["CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200000"])
-        #expect(on.environment(inherited: ["CLAUDE_CODE_AUTO_COMPACT_WINDOW": "300000"]).isEmpty, "the user's own value wins")
-        #expect(TokenSaverLevers(compactWindow: 5).environment(inherited: [:]).isEmpty, "unknown values are dropped")
+    }
+
+    @Test func mcpProfileKeepsOnlyUsedServersAndNeverGuesses() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("mcpprof-\(UUID().uuidString)/.claude")
+        defer { try? FileManager.default.removeItem(at: home.deletingLastPathComponent()) }
+        let project = "/tmp/proj-x"
+        let folder = ClaudeTranscriptReader.projectFolder(for: project, claudeHome: home)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let call = { (n: String) in #"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t","name":"\#(n)","input":{}}]}}"# }
+        let quoted = #"{"type":"user","message":{"content":"text mentioning \"name\":\"mcp__slack__post\""}}"#   // content, not a call
+        try [call("mcp__my_db__query"), call("mcp__claude-in-chrome__navigate"), call("Read"), quoted]
+            .joined(separator: "\n").write(to: folder.appendingPathComponent("s.jsonl"), atomically: true, encoding: .utf8)
+        #expect(MCPProfile.usedServers(projectPath: project, claudeHome: home) == ["my_db", "claude-in-chrome"])
+        #expect(MCPProfile.usedServers(projectPath: "/tmp/no-history", claudeHome: home) == nil, "no history is not \"uses nothing\"")
+
+        let configured: [String: Any] = ["my.db": ["type": "http", "url": "u"], "notion": ["type": "http", "url": "n"]]
+        let p = try #require(MCPProfile.plan(used: ["my_db", "claude-in-chrome"], configured: configured))
+        #expect(p.kept == ["my.db"], "unused notion dropped; built-in chrome needs no entry")
+        #expect(MCPProfile.plan(used: ["claude_ai_Slack"], configured: configured) == nil, "a connector it cannot re-create: launch unchanged")
+        #expect(MCPProfile.plan(used: [], configured: configured)?.kept == [])
+
+        let dir = home.deletingLastPathComponent()
+        let file = try #require(MCPProfile.configFile(p, projectPath: project, directory: dir))
+        #expect((try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int) == 0o600)
+        #expect(TokenSaverLevers(noMCP: true, mcpProfile: true).launchArguments(projectPath: project) == ["--strict-mcp-config"])
+        #expect(TokenSaverLevers.off.launchArguments(projectPath: project).isEmpty)
     }
 
     @Test func activityHookSettingsAreValidAndQuoteThePath() throws {

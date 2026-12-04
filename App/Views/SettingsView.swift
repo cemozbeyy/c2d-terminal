@@ -169,17 +169,17 @@ struct SettingsView: View {
                 toggle("Leave MCP servers out",
                        "Claude launched from C2D starts with no MCP servers or connectors. On the Mac we measured (Claude Code 2.1.336, 2026-12-04), start-up context went from 43.1K to 34.3K tokens per call; yours depends on how many servers you have. Turn off when a session needs a connector.",
                        $model.leverNoMCP)
+                toggle("Keep only MCP servers this project used",
+                       "Claude launched from C2D starts with only the MCP servers its earlier sessions in this project called (C2D reads tool names from Claude's transcripts, nothing else). Claude in Chrome always stays. When the project used a claude.ai connector or a plugin server, which C2D cannot pass on, the session starts with every server as before. A server the project never called is unavailable in that session; turn this off to get it back. Savings not measured on a task yet.",
+                       $model.leverMCPProfile)
+                    .disabled(model.leverNoMCP)
                 toggle("Shorten the skill list",
                        "Claude launched from C2D sees only a few skill names at start instead of every skill's description. Skills and commands such as /compact and /clear still work when you type them; Claude is less likely to pick a skill on its own. On the Mac we measured (Claude Code 2.1.336), with MCP also off, start-up context went from 41.2K to 27.3K tokens per call, and a short Opus fix task (n=3 each, all passed) used 45% less.",
                        $model.leverNoSkills)
-                row("Compact sooner", "Sets CLAUDE_CODE_AUTO_COMPACT_WINDOW in C2D shells. Every reply re-reads the whole context, so a smaller window re-reads less, but Claude summarizes older turns sooner. Savings not measured yet.") {
-                    Picker("", selection: $model.leverCompactWindow) {
-                        Text("Claude's default").tag(0)
-                        ForEach(TokenSaverLevers.compactWindows, id: \.self) { Text("\($0 / 1000)K tokens").tag($0) }
-                    }
-                    .labelsHidden().frame(width: 150).clickCursor()
-                }
-                Text("A value you already set in your own environment always wins. Nothing is written to Claude's settings files.")
+                toggle("Hide rarely used tools",
+                       "Claude launched from C2D starts without five built-in tools most sessions never call: Workflow, the /code-review findings list, /loop's self-paced wake-up, onboarding-guide sharing and the agent list. Those features are unavailable in that session. On the Mac we measured (Claude Code 2.1.336), with the two settings above on, each request carried about 5.8K fewer tokens, and a short Opus fix task (n=3 each, all passed) used 3.6% less.",
+                       $model.leverHideRareTools)
+                Text("Nothing is written to Claude's settings files.")
                     .font(.caption).foregroundStyle(Theme.textMuted)
             }
             .disabled(!model.optimizerEnabled)

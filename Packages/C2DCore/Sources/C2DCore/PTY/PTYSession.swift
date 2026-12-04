@@ -49,6 +49,8 @@ public actor PTYSession {
 
     /// Raw bytes from the child. Ends when the master reaches EOF or `close()` is called.
     public nonisolated let output: AsyncStream<Data>
+    /// Why `output` ended (e.g. "read n=-1 errno=5 revents=…"); empty while it runs. For diagnostics and tests.
+    public nonisolated var outputEndReason: String { master.endReason }
     /// Every state transition, in order. Ends on `close()`.
     public nonisolated let stateChanges: AsyncStream<PTYSessionState>
 
@@ -395,12 +397,17 @@ private final class MasterHandle: Sendable {
         var fd: Int32 = -1
         var closed = false
         var readInFlight = false
+        /// Why the output stream last ended (diagnostics only; no I/O, so recording it does not shift timing).
+        var endReason = ""
     }
     private let guarded = Mutex(Guarded())
 
     var descriptor: Int32? {
         guarded.withLock { $0.closed || $0.fd < 0 ? nil : $0.fd }
     }
+
+    var endReason: String { guarded.withLock { $0.endReason } }
+    private func noteEnd(_ r: String) { guarded.withLock { $0.endReason = r } }
 
     func adopt(_ fd: Int32) {
         guarded.withLock { $0.fd = fd }
@@ -468,13 +475,14 @@ private final class MasterHandle: Sendable {
             let ready = poll(&pfd, 1, 100)
             if ready < 0 {
                 if errno == EINTR { continue }
-                return nil
+                noteEnd("poll errno=\(errno)"); return nil
             }
-            if guarded.withLock({ $0.closed }) || cancelled.isSet { return nil }
+            if guarded.withLock({ $0.closed }) || cancelled.isSet { noteEnd("closed or cancelled"); return nil }
             if ready == 0 { continue }
             let n = buffer.withUnsafeMutableBytes { Darwin.read(fd, $0.baseAddress, $0.count) }
             if n > 0 { return Data(buffer[0..<n]) }
             if n < 0 && errno == EINTR { continue }
+            noteEnd("read n=\(n) errno=\(n < 0 ? errno : 0) revents=\(pfd.revents)")
             return nil   // 0 = EOF; EIO after the slave side is gone
         }
     }

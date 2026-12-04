@@ -32,7 +32,7 @@ public struct AgentLaunchPlan: Hashable, Sendable {
             // the fold hook only when `TokenSaverLaunchHook.decide` said so.
             try? FileManager.default.createDirectory(at: AgentActivity.directory(), withIntermediateDirectories: true)
             arguments = ["--settings", AgentActivity.hookSettings(stateFile: AgentActivity.stateFile(sessionID: sessionID).path, tokenSaverHook: tokenSaverHook, extra: levers.settingsAdditions)]
-                + levers.launchArguments + arguments   // ADR-044, empty unless the user turned a lever on
+                + levers.launchArguments(projectPath: projectPath) + arguments   // ADR-044, empty unless the user turned a lever on
         }
         return AgentLaunchPlan(provider: provider, executable: executablePath, arguments: arguments,
                                projectPath: projectPath, workingDirectory: workingDirectory, task: task, environmentAdditions: [:],

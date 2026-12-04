@@ -125,7 +125,6 @@ final class TerminalPanelController: NSObject {
         env["TERM_PROGRAM"] = "C2DTerminal"
         env["TERM_PROGRAM_VERSION"] = app.diagnostics.appVersion
         for (k, v) in agentPlan?.environmentAdditions ?? [:] { env[k] = v }
-        for (k, v) in app.tokenSaverLevers.environment(inherited: env) { env[k] = v }   // ADR-044; user-set values win
         let size = lastGrid.cols > 0 ? TerminalSize(rows: UInt16(lastGrid.rows), columns: UInt16(lastGrid.cols)) : TerminalSize(rows: 24, columns: 80)
         let config = PTYSessionConfiguration(executable: executable, arguments: arguments, environment: env,
                                              workingDirectory: directory, initialSize: size)
