@@ -8,6 +8,13 @@ public enum ClaudeSessionFile {
     public struct Entry: Equatable, Sendable {
         public let sessionID: String
         public let cwd: String
+        /// "busy" while a turn runs, "idle" at the prompt ("shell" also seen); 2.1.336, undocumented.
+        public var status: String? = nil
+
+        /// Buddy's view of `status`: busy → working, idle → idle; anything else nil (keep what was shown).
+        public var activity: AgentActivity? {
+            switch status { case "busy": .working; case "idle": .idle; default: nil }
+        }
     }
 
     public static func read(pid: Int32, claudeHome: URL = ClaudeTranscriptReader.defaultClaudeHome()) -> Entry? {
@@ -17,6 +24,16 @@ public enum ClaudeSessionFile {
               (obj["pid"] as? NSNumber)?.int32Value == pid,
               let id = SessionAttributor.normalized(obj["sessionId"] as? String),
               let cwd = obj["cwd"] as? String, cwd.hasPrefix("/") else { return nil }
-        return Entry(sessionID: id, cwd: cwd)
+        return Entry(sessionID: id, cwd: cwd, status: obj["status"] as? String)
+    }
+}
+
+extension AgentActivity {
+    /// What a typed `claude` is doing now, from what it did last and its session file's status (`Entry.activity`):
+    /// busy → working; idle right after working (or still done) → done; idle otherwise → idle; unknown → unchanged.
+    public static func typed(previous: AgentActivity?, status: AgentActivity?) -> AgentActivity? {
+        guard let status else { return previous }
+        if status == .idle, previous == .working || previous == .done { return .done }
+        return status
     }
 }

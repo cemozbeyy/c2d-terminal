@@ -137,6 +137,19 @@ final class AppModel {
     }()
     @ObservationIgnored private var detectedOrder: [String] = (UserDefaults.standard.array(forKey: "tokenSaverDetectedSessions") as? [[String]] ?? []).compactMap(\.first)
 
+    /// The agents the user works with (Settings → Agents): the launch sheet and the Agents screen offer only these.
+    /// Never empty. Default Claude Code only; Codex is opt-in.
+    var enabledProviderIDs: [String] = UserDefaults.standard.stringArray(forKey: "enabledAgentProviders") ?? [AgentProvider.claudeCode.id] {
+        didSet {
+            if enabledProviderIDs.isEmpty { enabledProviderIDs = [AgentProvider.claudeCode.id] }
+            UserDefaults.standard.set(enabledProviderIDs, forKey: "enabledAgentProviders")
+        }
+    }
+    var enabledProviders: [AgentProvider] {
+        let list = AgentProvider.builtIn.filter { enabledProviderIDs.contains($0.id) }
+        return list.isEmpty ? [.claudeCode] : list
+    }
+
     func noteDetectedClaudeSession(_ entry: ClaudeSessionFile.Entry) {
         guard detectedClaudeSessions[entry.sessionID] != entry.cwd else { return }
         detectedClaudeSessions[entry.sessionID] = entry.cwd
@@ -1136,6 +1149,8 @@ final class AppModel {
     var hasRunningSessions: Bool { openWorkspaces.contains(where: \.hasRunningSessions) || standaloneTerminals.values.contains(where: \.isRunning) }
 
     func shutdown() async {
+        saveWindowsForRestore()
+        shuttingDown = true
         debugTrace("shutdown: terminating \(openWorkspaces.map { $0.terminals.count }.reduce(0, +)) terminal(s) across \(openWorkspaces.count) page(s) + \(standaloneTerminals.count) window terminal(s)")
         for page in openWorkspaces { await page.terminateAllSessions() }
         for t in standaloneTerminals.values { await t.terminateAndClose() }
@@ -1145,6 +1160,19 @@ final class AppModel {
     // MARK: Terminal windows (plain shells in their own macOS windows / native tabs, outside any page)
 
     private(set) var standaloneTerminals: [PanelID: TerminalPanelController] = [:]
+
+    /// Every running terminal, in any page or terminal window, whose agent reports an activity (Agents rail + list).
+    var liveAgentTerminals: [(page: WorkspaceController?, terminal: TerminalPanelController)] {
+        let pages = openWorkspaces.flatMap { page in page.terminals.values.map { (page: Optional(page), terminal: $0) } }
+        let windows = standaloneTerminals.values.map { (page: WorkspaceController?.none, terminal: $0) }
+        return (pages + windows).filter { $0.terminal.isRunning && $0.terminal.agentActivity != nil }
+    }
+
+    /// The one state the Agents rail shows: needs you, then working, then done (as Buddy: done only once nothing works).
+    var agentRailActivity: AgentActivity? {
+        let all = liveAgentTerminals.compactMap(\.terminal.agentActivity)
+        return [AgentActivity.waiting, .working, .done].first(where: all.contains)
+    }
 
     /// The directory a new terminal window starts in: the visible page's project, else home.
     var terminalWindowDirectory: String { workspace?.projectPath ?? NSHomeDirectory() }
@@ -1169,9 +1197,67 @@ final class AppModel {
     var standaloneWindowPanes: [UUID: [PanelID]] { standaloneWindowLayouts.mapValues(\.panes) }
 
     /// First pane of a window, created when the window appears (idempotent).
-    func openStandaloneWindow(_ window: UUID, directory: String) {
+    func openStandaloneWindow(_ window: UUID, directory: String, restore: [SavedPane]? = nil) {
         guard standaloneWindowLayouts[window] == nil else { return }
-        standaloneWindowLayouts[window] = .pane(makeStandaloneTerminal(projectPath: directory).panelID)
+        var tree: PaneTree?
+        for saved in restore ?? [SavedPane(directory: directory)] {
+            let dir = FileManager.default.fileExists(atPath: saved.directory) ? saved.directory : NSHomeDirectory()
+            let t = makeStandaloneTerminal(projectPath: dir)
+            // A UUID only: it is typed into a shell.
+            if let id = saved.claudeSessionID, UUID(uuidString: id) != nil { t.pendingInput = Data("claude --resume \(id)\r".utf8) }
+            tree = tree.map { $0.inserting(t.panelID, beside: $0.panes.last!, down: false) } ?? .pane(t.panelID)
+        }
+        standaloneWindowLayouts[window] = tree
+    }
+
+    // MARK: Reopen closed terminals (⌘⇧T) and bring terminal windows back at launch
+
+    /// A pane worth bringing back: its folder and the Claude conversation in it, if any.
+    struct SavedPane: Codable, Hashable {
+        var directory: String
+        var claudeSessionID: String? = nil
+    }
+
+    /// Closed terminal windows and panes, newest last; ⌘⇧T reopens the newest. Memory only.
+    /// ponytail: panes come back side by side, the split shape is not kept.
+    private(set) var recentlyClosed: [[SavedPane]] = []
+    @ObservationIgnored private var shuttingDown = false
+    private static let restoreKey = "c2dRestoreTerminalWindows"
+    /// Debug check runs (`-c2d…Check YES`) share the user's defaults: they must neither save nor consume the restore list.
+    private static var isCheckRun: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-c2d") }
+        #else
+        false
+        #endif
+    }
+
+    private func saved(_ panes: [PanelID]) -> [SavedPane] {
+        panes.compactMap { standaloneTerminals[$0] }.map { SavedPane(directory: $0.resolutionDirectory, claudeSessionID: $0.claudeSessionID) }
+    }
+
+    private func rememberClosed(_ panes: [SavedPane]) {
+        guard !shuttingDown, !panes.isEmpty else { return }
+        recentlyClosed.append(panes)
+        if recentlyClosed.count > 20 { recentlyClosed.removeFirst() }
+    }
+
+    func takeRecentlyClosed() -> [SavedPane]? { recentlyClosed.popLast() }
+
+    /// Quit: what each terminal window held, for the next launch (Settings → General can turn it off).
+    private func saveWindowsForRestore() {
+        guard !Self.isCheckRun else { return }
+        let windows = standaloneWindowLayouts.values.map { saved($0.panes) }.filter { !$0.isEmpty }
+        UserDefaults.standard.set(try? JSONEncoder().encode(windows), forKey: Self.restoreKey)
+    }
+
+    /// Launch: the terminal windows open at the last quit, read once and cleared.
+    func takeWindowsToRestore() -> [[SavedPane]] {
+        guard !Self.isCheckRun else { return [] }
+        defer { UserDefaults.standard.removeObject(forKey: Self.restoreKey) }
+        guard UserDefaults.standard.object(forKey: "restoreTerminalWindows") as? Bool ?? true,
+              let data = UserDefaults.standard.data(forKey: Self.restoreKey) else { return [] }
+        return (try? JSONDecoder().decode([[SavedPane]].self, from: data)) ?? []
     }
 
     /// Adds a shell right of (or below) `pane`, starting in that pane's current directory, and focuses it.
@@ -1216,6 +1302,7 @@ final class AppModel {
     /// Ends one pane's shell; returns whether the window still has panes.
     @discardableResult
     func closeStandalonePane(window: UUID, _ pane: PanelID) async -> Bool {
+        rememberClosed(saved([pane]))
         standaloneWindowLayouts[window] = standaloneWindowLayouts[window]?.removing(pane)
         await closeStandaloneTerminal(pane)
         return standaloneWindowLayouts[window] != nil
@@ -1270,7 +1357,9 @@ final class AppModel {
     /// Window closed: every pane's shell ends with it.
     func closeStandaloneWindow(_ window: UUID) async {
         Task { @MainActor in try? await Task.sleep(for: .milliseconds(300)); Self.syncTerminalTabBars() }   // the remaining tab may be alone now
-        for pane in standaloneWindowLayouts.removeValue(forKey: window)?.panes ?? [] { await closeStandaloneTerminal(pane) }
+        let panes = standaloneWindowLayouts.removeValue(forKey: window)?.panes ?? []
+        rememberClosed(saved(panes))
+        for pane in panes { await closeStandaloneTerminal(pane) }
     }
 }
 

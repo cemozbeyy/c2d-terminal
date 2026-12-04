@@ -248,6 +248,7 @@ final class BuddyPetPanel: NSPanel {
         isOpaque = false
         hasShadow = false                 // the mascot draws its own soft ground shadow
         hidesOnDeactivate = false         // stays out when you switch apps
+        canHide = false                   // and when ⌃⌥T (or ⌘H) hides C2D
         isReleasedWhenClosed = false
         isMovable = false                 // moved by BuddyPetContentView, which tells drags from clicks
         isExcludedFromWindowsMenu = true

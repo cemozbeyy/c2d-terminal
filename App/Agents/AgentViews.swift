@@ -75,13 +75,14 @@ struct AgentLaunchSheet: View {
     let workspace: WorkspaceController
     let linkedTask: TaskRecord?
     let targetPanel: PanelID?
-    @State private var providerID = AgentProvider.claudeCode.id
+    @State private var providerID: String
     @State private var directory: String
     @State private var task = ""
     @State private var error: String?
 
-    init(workspace: WorkspaceController, task: TaskRecord? = nil, targetPanel: PanelID? = nil) {
+    init(workspace: WorkspaceController, task: TaskRecord? = nil, targetPanel: PanelID? = nil, provider: String? = nil) {
         self.workspace = workspace
+        _providerID = State(initialValue: provider ?? workspace.app.enabledProviders[0].id)
         self.linkedTask = task
         self.targetPanel = targetPanel
         _directory = State(initialValue: task?.worktreePath ?? workspace.projectPath)
@@ -98,10 +99,12 @@ struct AgentLaunchSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(linkedTask.map { "Start an agent for “\($0.title)”" } ?? "Start an agent session").font(.headline)
-            Picker("Provider", selection: $providerID) {
-                ForEach(AgentProvider.builtIn) { p in Text(p.displayName).tag(p.id) }
-            }.clickCursor()
+            Text(linkedTask.map { "Start \(provider.displayName) for “\($0.title)”" } ?? "Start \(provider.displayName)").font(.headline)
+            if model.enabledProviders.count > 1 || !model.enabledProviderIDs.contains(providerID) {
+                Picker("Provider", selection: $providerID) {
+                    ForEach(model.enabledProviders) { p in Text(p.displayName).tag(p.id) }
+                }.clickCursor()
+            }
             statusLine
             Picker("Directory", selection: $directory) {
                 Text("Project root — \(workspace.projectName)").tag(workspace.projectPath)
@@ -166,68 +169,180 @@ struct AgentLaunchSheet: View {
     }
 }
 
-/// Session manager (Bible Part 7 §8): every agent session the registry knows, live or ended.
+/// The Agents screen: start an agent in the current project, see what every running agent is doing, and get back
+/// to any earlier conversation (Claude Code resumes it with `claude --resume` in a terminal window).
 struct AgentsDestinationView: View {
     @Environment(AppModel.self) private var model
-    @State private var showLaunch = false
+    @Environment(\.openWindow) private var openWindow
+    @State private var launchProvider: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Agents").font(.title2)
-                Spacer()
-                Button { Task { await model.refreshProviders() } } label: { Label("Refresh providers", systemImage: "arrow.clockwise") }
-                Button { showLaunch = true } label: { Label("New Session…", systemImage: "plus") }.disabled(model.workspace == nil).help(model.workspace == nil ? "Open a project first" : "")
-            }
-            GroupBox("Providers") {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(AgentProvider.builtIn) { p in
-                        HStack {
-                            Text(p.displayName).bold().frame(width: 110, alignment: .leading)
-                            providerStatus(p)
-                            Spacer()
-                        }
-                        .font(.caption)
-                    }
-                    if let t = model.providersRefreshedAt { Text("Checked \(t.formatted(date: .omitted, time: .standard))").font(Theme.Typography.micro).foregroundStyle(Theme.textSecondary) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Agents").font(.title2).bold()
+                    if let ws = model.workspace { Text(ws.projectName).foregroundStyle(Theme.textSecondary) }
+                    Spacer()
+                    Button { Task { await model.refreshProviders() } } label: { Label("Check again", systemImage: "arrow.clockwise") }
+                        .buttonStyle(.clickPlain).foregroundStyle(Theme.textSecondary)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            Text("Sessions").font(.headline)
-            if model.agentSessions.records.isEmpty {
-                Text("No agent sessions yet.").foregroundStyle(Theme.textSecondary)
-            } else {
-                List(model.agentSessions.records.sorted { $0.startedAt > $1.startedAt }) { r in
-                    HStack {
-                        Circle().fill(r.isLive ? Theme.success : Theme.textMuted).frame(width: 7, height: 7)
-                        VStack(alignment: .leading) {
-                            Text("\(AgentProvider.builtIn.first { $0.id == r.providerID }?.displayName ?? r.providerID) · \(r.lifecycle.rawValue)").font(.caption).bold()
-                            Text(r.workingDirectory).font(Theme.Typography.micro).foregroundStyle(Theme.textSecondary).lineLimit(1).truncationMode(.middle)
-                            if let t = r.taskSummary { Text(t).font(Theme.Typography.micro).lineLimit(1) }
-                        }
-                        Spacer()
-                        Text(r.startedAt.formatted(date: .abbreviated, time: .shortened)).font(Theme.Typography.micro).foregroundStyle(Theme.textSecondary)
-                        if let ws = model.workspace, ws.projectPath == r.projectPath, let p = r.panelID, ws.layout.panels[p] != nil {
-                            Button("Show") { if ws.layout.hidden.contains(p) { ws.restore(p) }; ws.activate(p); model.destination = .workspace }.font(.caption)
-                        } else {
-                            Text(r.projectPath.split(separator: "/").last.map(String.init) ?? "").font(Theme.Typography.micro).foregroundStyle(Theme.textSecondary)
-                        }
+                section("Start") {
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(model.enabledProviders) { p in ProviderCard(provider: p) { launchProvider = p.id } }
+                    }
+                    Text("Choose your agents in Settings → Agents.").font(Theme.Typography.micro).foregroundStyle(Theme.textMuted)
+                }
+                section("Running now") {
+                    if model.liveAgentTerminals.isEmpty {
+                        empty("No agent is running. Ones you start here, or type in any C2D terminal, show up with what they are doing.")
+                    } else {
+                        ForEach(model.liveAgentTerminals, id: \.terminal.panelID) { LiveAgentRow(page: $0.page, terminal: $0.terminal) }
                     }
                 }
-                .listStyle(.inset)
+                section("Recent") {
+                    let recent = Array(model.agentSessions.records.sorted { $0.startedAt > $1.startedAt }.prefix(30))
+                    if recent.isEmpty { empty("Agents you start from C2D are listed here, newest first.") }
+                    ForEach(recent) { RecentAgentRow(record: $0, resume: resume) }
+                }
             }
+            .padding(20)
+            .frame(maxWidth: 900, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(16)
-        .sheet(isPresented: $showLaunch) { if let ws = model.workspace { AgentLaunchSheet(workspace: ws).environment(model) } }
+        .sheet(item: Binding(get: { launchProvider.map(ProviderChoice.init) }, set: { launchProvider = $0?.id })) { choice in
+            if let ws = model.workspace { AgentLaunchSheet(workspace: ws, provider: choice.id).environment(model) }
+        }
         .task { if model.providersRefreshedAt == nil { await model.refreshProviders() } }
     }
 
-    @ViewBuilder private func providerStatus(_ p: AgentProvider) -> some View {
-        switch model.providerStatuses[p.id] {
-        case .available(let path, let v): Text("ready · \(path)\(v.map { " · v\($0)" } ?? "")").foregroundStyle(Theme.success)
-        case .setupRequired(let r): Text("setup required · \(r)").foregroundStyle(Theme.warning)
-        case .unavailable: Text("not installed").foregroundStyle(Theme.textSecondary)
-        default: Text("checking…").foregroundStyle(Theme.textSecondary)
+    /// Reopens a Claude conversation in a terminal window in its folder (`claude --resume <id>`).
+    private func resume(_ r: AgentSessionRecord) {
+        guard let id = r.providerSessionID else { return }
+        let pane = AppModel.SavedPane(directory: r.workingDirectory, claudeSessionID: id)
+        openWindow(id: "terminal", value: TerminalWindowRequest(directory: r.workingDirectory, restore: [pane]))
+    }
+
+    private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.headline)
+            content()
+        }
+    }
+
+    private func empty(_ text: String) -> some View {
+        Text(text).font(.caption).foregroundStyle(Theme.textSecondary)
+            .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
+    }
+}
+
+private struct ProviderChoice: Identifiable { let id: String }
+
+/// One agent you can start: installed or not, its version, and a Start button for the current project.
+private struct ProviderCard: View {
+    @Environment(AppModel.self) private var model
+    let provider: AgentProvider
+    let start: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                IconTile(symbol: provider.id == AgentProvider.codex.id ? "chevron.left.forwardslash.chevron.right" : "sparkles", tint: Theme.accent, size: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(provider.displayName).font(.system(size: 13, weight: .semibold))
+                    status
+                }
+            }
+            Button(action: start) {
+                Label(model.workspace.map { "Start in \($0.projectName)" } ?? "Open a project first", systemImage: "play.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.clickProminent).tint(Theme.accent)
+            .disabled(model.workspace == nil || model.providerPaths[provider.id] == nil)
+        }
+        .padding(12)
+        .frame(width: 260, alignment: .leading)
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.panelRadius))
+        .overlay(RoundedRectangle(cornerRadius: Theme.panelRadius).strokeBorder(Theme.borderSubtle))
+    }
+
+    @ViewBuilder private var status: some View {
+        switch model.providerStatuses[provider.id] {
+        case .available(_, let v): Text("Ready\(v.map { " · v\($0)" } ?? "")").font(.caption).foregroundStyle(Theme.success)
+        case .setupRequired(let r): Text("Setup required · \(r)").font(.caption).foregroundStyle(Theme.warning).lineLimit(2)
+        case .unavailable: Text("Not installed on this Mac").font(.caption).foregroundStyle(Theme.warning)
+        default: Text("Checking…").font(.caption).foregroundStyle(Theme.textSecondary)
+        }
+    }
+}
+
+/// An earlier agent session: what it was for, where, when; Show (its panel is open) or Resume (Claude Code).
+private struct RecentAgentRow: View {
+    @Environment(AppModel.self) private var model
+    let record: AgentSessionRecord
+    let resume: (AgentSessionRecord) -> Void
+
+    var body: some View {
+        let r = record
+        HStack(spacing: 8) {
+            Circle().fill(r.isLive ? Theme.success : Theme.textMuted).frame(width: 7, height: 7)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(r.taskSummary ?? "\(name) session").font(.caption).bold().lineLimit(1)
+                Text("\(name) · \(URL(fileURLWithPath: r.projectPath).lastPathComponent) · \(r.startedAt.formatted(date: .abbreviated, time: .shortened))")
+                    .font(Theme.Typography.micro).foregroundStyle(Theme.textSecondary).lineLimit(1)
+            }
+            Spacer()
+            if let ws = model.workspace, ws.projectPath == r.projectPath, let p = r.panelID, ws.layout.panels[p] != nil, r.isLive {
+                Button("Show") { if ws.layout.hidden.contains(p) { ws.restore(p) }; ws.activate(p); model.destination = .workspace }
+                    .buttonStyle(.clickPlain).foregroundStyle(Theme.accent)
+            } else if r.providerID == AgentProvider.claudeCode.id, r.providerSessionID != nil {
+                Button("Resume") { resume(r) }.buttonStyle(.clickPlain).foregroundStyle(Theme.accent)
+                    .help("Opens a terminal window in \(r.workingDirectory) and runs claude --resume")
+            }
+        }
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
+    }
+
+    private var name: String { AgentProvider.builtIn.first { $0.id == record.providerID }?.displayName ?? record.providerID }
+}
+
+/// One running agent in the Live list: what it is doing, where, and a click that takes you to its terminal.
+private struct LiveAgentRow: View {
+    @Environment(AppModel.self) private var model
+    let page: WorkspaceController?
+    let terminal: TerminalPanelController
+
+    var body: some View {
+        let a = terminal.agentActivity ?? .idle
+        Button(action: show) {
+            HStack(spacing: 8) {
+                Circle().fill(a.color).frame(width: 8, height: 8)
+                Text("\(terminal.agentName) · \(a.label)").font(.caption).bold().foregroundStyle(a.color)
+                Text(page?.projectName ?? "Terminal window").font(.caption).foregroundStyle(Theme.textPrimary)
+                Text(terminal.displayDirectory ?? "").font(Theme.Typography.micro).foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1).truncationMode(.middle)
+                Spacer()
+                Image(systemName: "arrow.up.right").font(.caption2).foregroundStyle(Theme.textMuted)
+            }
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.clickPlain)
+        .help("Show this terminal")
+    }
+
+    private func show() {
+        if let page {
+            model.showPage(page)
+            if page.layout.hidden.contains(terminal.panelID) { page.restore(terminal.panelID) }
+            page.activate(terminal.panelID)
+            model.destination = .workspace
+        } else if let window = terminal.hostedView?.window {
+            NSApp.activate()
+            window.makeKeyAndOrderFront(nil)
+            window.makeFirstResponder(terminal.hostedView)
         }
     }
 }

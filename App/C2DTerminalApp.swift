@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import C2DCore
 import SwiftUI
 
@@ -23,6 +24,12 @@ struct C2DTerminalApp: App {
                     // opening the main window.
                     BuddyPet.shared.restore()
                     delegate.openTerminalWindow = { openWindow(id: "terminal", value: TerminalWindowRequest(directory: model.terminalWindowDirectory)) }
+                    QuickTerminal.open = delegate.openTerminalWindow
+                    QuickTerminal.model = model
+                    QuickTerminal.setEnabled(UserDefaults.standard.object(forKey: QuickTerminal.enabledKey) as? Bool ?? true)
+                    for panes in model.takeWindowsToRestore() {   // the terminal windows open at the last quit
+                        openWindow(id: "terminal", value: TerminalWindowRequest(directory: panes[0].directory, restore: panes))
+                    }
                     // C2D restores its own workspace; AppKit window restoration would resurrect stale
                     // windows from earlier launches (seen as blank 500×500 windows).
                     NSApp.windows.forEach { $0.isRestorable = false; $0.tabbingMode = .disallowed }   // terminal tabs never merge into the main window
@@ -158,6 +165,13 @@ struct C2DTerminalApp: App {
                     .keyboardShortcut("n", modifiers: .command)
                 Button("Open Project…") { model.promptOpenProject() }
                     .keyboardShortcut("o", modifiers: .command)
+                Button("Reopen Closed Terminal") {
+                    if let panes = model.takeRecentlyClosed() {
+                        openWindow(id: "terminal", value: TerminalWindowRequest(directory: panes[0].directory, restore: panes))
+                    }
+                }
+                .keyboardShortcut("t", modifiers: [.command, .shift])
+                .disabled(model.recentlyClosed.isEmpty)
                 Button("New Terminal") { model.workspace?.newTerminal() }
                     .keyboardShortcut("t", modifiers: .command)
                     .disabled(model.workspace == nil)
@@ -245,6 +259,8 @@ struct C2DTerminalApp: App {
 struct TerminalWindowRequest: Hashable, Codable {
     var id = UUID()
     var directory: String
+    /// Panes to bring back (⌘⇧T, launch restore) instead of one fresh shell in `directory`.
+    var restore: [AppModel.SavedPane]? = nil
 }
 
 /// One terminal window: native macOS tabs across the top, side-by-side shells (panes) inside a tab.
@@ -259,7 +275,7 @@ private struct TerminalWindowView: View {
             if let tree = model.standaloneWindowLayouts[request.id] { PaneTreeView(tree: tree, window: request.id, dismiss: { dismiss() }) }
         }
         .background(TerminalWindowConfigurator(window: request.id))
-        .onAppear { model.openStandaloneWindow(request.id, directory: request.directory) }
+        .onAppear { model.openStandaloneWindow(request.id, directory: request.directory, restore: request.restore) }
         .onDisappear { Task { await model.closeStandaloneWindow(request.id) } }
         .navigationTitle(model.standaloneWindowTitle(request.id) ?? "Terminal")
     }
@@ -451,4 +467,47 @@ func debugTrace(_ message: String) {
     #if DEBUG
     FileHandle.standardError.write(Data("[c2d] \(message)\n".utf8))
     #endif
+}
+
+/// ⌃⌥T from any app: brings C2D's terminal window to the front (or opens one in the current project's folder);
+/// pressed again while that window is in front, hides C2D. A Carbon hot key needs no Accessibility permission.
+@MainActor
+enum QuickTerminal {
+    static let enabledKey = "quickTerminalHotKey"
+    static var open: (() -> Void)?
+    static weak var model: AppModel?
+    private static var hotKey: EventHotKeyRef?
+    private static var handlerInstalled = false
+
+    static func setEnabled(_ on: Bool) {
+        if !handlerInstalled {
+            handlerInstalled = true
+            var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+            InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
+                MainActor.assumeIsolated { QuickTerminal.toggle() }
+                return noErr
+            }, 1, &spec, nil, nil)
+        }
+        if on, hotKey == nil {
+            let id = EventHotKeyID(signature: 0x6332_6474 /* c2dt */, id: 1)
+            let status = RegisterEventHotKey(UInt32(kVK_ANSI_T), UInt32(controlKey | optionKey), id, GetApplicationEventTarget(), 0, &hotKey)
+            if status != noErr { debugTrace("quickTerminal: hot key not registered (\(status)); another app may own ⌃⌥T") }
+        } else if !on, let hotKey {
+            UnregisterEventHotKey(hotKey)
+            Self.hotKey = nil
+        }
+    }
+
+    static func toggle() {
+        let isTerminal = { (w: NSWindow) in w.tabbingIdentifier == "c2d.terminal" }
+        if NSApp.isActive, let key = NSApp.keyWindow, isTerminal(key) { NSApp.hide(nil); return }
+        NSApp.unhide(nil)
+        // "Is there one?" comes from the model, not window visibility (hidden or minimized windows are not visible).
+        guard let model, !model.standaloneWindowLayouts.isEmpty else { NSApp.activate(); open?(); return }
+        let frontmost = NSApp.orderedWindows.first(where: isTerminal)
+        let id = model.standaloneWindowLayouts.keys.first { frontmost?.identifier == AppModel.terminalWindowIdentifier($0) }
+            ?? model.standaloneWindowLayouts.keys.first!
+        if let w = NSApp.windows.first(where: { $0.identifier == AppModel.terminalWindowIdentifier(id) }), w.isMiniaturized { w.deminiaturize(nil) }
+        model.revealStandaloneWindow(id)
+    }
 }

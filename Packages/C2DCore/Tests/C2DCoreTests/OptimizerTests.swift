@@ -348,7 +348,16 @@ import Testing
         try Data(#"{"pid":4242,"sessionId":"\#(idB)","cwd":"/tmp/p","status":"busy"}"#.utf8).write(to: dir.appendingPathComponent("4242.json"))
         try Data(#"{"pid":999,"sessionId":"\#(idB)","cwd":"/tmp/p"}"#.utf8).write(to: dir.appendingPathComponent("4243.json"))   // pid mismatch
         try Data("garbage".utf8).write(to: dir.appendingPathComponent("4244.json"))
-        #expect(ClaudeSessionFile.read(pid: 4242, claudeHome: home) == .init(sessionID: idB.lowercased(), cwd: "/tmp/p"))
+        #expect(ClaudeSessionFile.read(pid: 4242, claudeHome: home) == .init(sessionID: idB.lowercased(), cwd: "/tmp/p", status: "busy"))
+        #expect(ClaudeSessionFile.read(pid: 4242, claudeHome: home)?.activity == .working)
+        // Typed-claude transitions for Buddy and the pane chip.
+        #expect(AgentActivity.typed(previous: nil, status: .idle) == .idle)
+        #expect(AgentActivity.typed(previous: .idle, status: .working) == .working)
+        #expect(AgentActivity.typed(previous: .working, status: .idle) == .done)
+        #expect(AgentActivity.typed(previous: .done, status: .idle) == .done)
+        #expect(AgentActivity.typed(previous: .done, status: .working) == .working)
+        #expect(AgentActivity.typed(previous: .working, status: nil) == .working, "an unknown status (\"shell\") keeps the state")
+        #expect(AgentActivity.typed(previous: nil, status: nil) == nil)
         #expect(ClaudeSessionFile.read(pid: 4243, claudeHome: home) == nil)
         #expect(ClaudeSessionFile.read(pid: 4244, claudeHome: home) == nil)
         #expect(ClaudeSessionFile.read(pid: 4245, claudeHome: home) == nil)
