@@ -61,6 +61,16 @@
 <h1>Changelog</h1>
 <p class="lede">What changed in C2D Terminal, newest first. Releases are on <a href="https://github.com/cemozbeyy/c2d-terminal/releases">GitHub</a>; every change lands on the <a href="https://github.com/cemozbeyy/c2d-terminal/commits/main">main branch</a>.</p>
 
+<h2>0.1.4 — 4 December 2026</h2>
+<ul>
+<li>Agent status everywhere: a terminal running Claude Code shows what it is doing in its header (working, done, needs you), also when you typed <code>claude</code> yourself. A dot on the Agents rail sums it up, and Buddy reacts to typed sessions too.</li>
+<li>The Agents screen is new: start an agent in the current project, see every running agent across pages and terminal windows, and resume an earlier Claude conversation.</li>
+<li>Settings → Agents: choose Claude Code, Codex or both. Codex starts as a plain interactive session; C2D does not track its activity yet.</li>
+<li>⌘⇧T reopens the last closed terminal window or pane in its folder and resumes the Claude conversation that ran there. Terminal windows come back the same way at the next launch. Shells still end when you quit.</li>
+<li>⌃⌥T from any app brings a terminal window to the front, or opens one in the current project. Press again to hide C2D.</li>
+<li>Token Saver: two new opt-in lean-session switches, “Hide rarely used tools” and “Keep only MCP servers this project used”. The “Compact sooner” option is gone: C2D no longer sets a context limit for you.</li>
+</ul>
+
 <h2>0.1.3 — 4 December 2026</h2>
 <ul>
 <li>Settings is a real screen: General, Appearance, Terminal (font, size, scrollback), Token Saver, Extensions, Updates and Shortcuts. Open it with ⌘,.</li>
