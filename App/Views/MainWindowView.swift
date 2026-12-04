@@ -23,7 +23,7 @@ struct MainWindowView: View {
     private var mainContent: some View {
         @Bindable var model = model
         return HStack(spacing: 0) {
-            NavigationRail(destination: railSelection, hasWorkspace: model.workspace != nil) { d in
+            NavigationRail(destination: railSelection, hasWorkspace: model.workspace != nil, agentActivity: model.agentRailActivity) { d in
                 // Explorer and Git are the workspace's left sidebar (VS Code's activity bar), not full-screen pages.
                 if d == .sourceControl, let ws = model.workspace {
                     model.destination = .workspace
@@ -70,6 +70,8 @@ struct MainWindowView: View {
 struct NavigationRail: View {
     let destination: Destination
     let hasWorkspace: Bool
+    /// Most urgent live agent state, shown as a dot on Agents (needs you / done / working).
+    var agentActivity: AgentActivity? = nil
     var onSelect: (Destination) -> Void
 
     var body: some View {
@@ -85,12 +87,17 @@ struct NavigationRail: View {
                     }
                     .foregroundStyle(selected ? Theme.accent : Theme.textSecondary)
                     .frame(width: 72, height: 52)
+                    .overlay(alignment: .topTrailing) {
+                        if d == .agents, let a = agentActivity {
+                            Circle().fill(a.color).frame(width: 9, height: 9).padding(.top, 7).padding(.trailing, 18)
+                        }
+                    }
                     .background(selected ? Theme.accentSoft : .clear, in: RoundedRectangle(cornerRadius: Theme.panelRadius))
                 }
                 .buttonStyle(.clickPlain).clickCursor()
                 .disabled(!enabled)
                 .opacity(enabled ? 1 : 0.4)
-                .help(enabled ? d.label : "Open a project first")
+                .help(!enabled ? "Open a project first" : d == .agents && agentActivity != nil ? "Agents · \(agentActivity!.label)" : d.label)
                 .accessibilityLabel(d.label)
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 if d == .agents { BuddyRailButton() }   // summons the desktop pet; not a destination
@@ -254,7 +261,7 @@ struct TopBar: View {
             if let ws = model.workspace {
                 barButton("sidebar.left", "Toggle the file explorer sidebar (⌘B)") { ws.toggleExplorer() }
                 barButton("plus.rectangle", "New terminal — opens a shell in this project (⌘T)") { ws.newTerminal() }
-                barButton("cpu", "New agent — launch a Claude Code session for this project") { showAgentLaunch = true }
+                barButton("cpu", "New agent — start Claude Code or Codex for this project") { showAgentLaunch = true }
                 Button { showOptimizerPopover.toggle() } label: {
                     Image(systemName: "gauge.with.dots.needle.33percent").font(Theme.Typography.title2).fontWeight(.medium)
                         .foregroundStyle(model.optimizerEnabled ? Theme.accent : Theme.textSecondary)

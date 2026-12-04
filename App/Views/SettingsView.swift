@@ -13,6 +13,8 @@ struct SettingsView: View {
 
     @AppStorage("reopenPagesOnLaunch") private var reopenPages = true
     @AppStorage("confirmQuitRunning") private var confirmQuit = true
+    @AppStorage("restoreTerminalWindows") private var restoreTerminals = true
+    @AppStorage(QuickTerminal.enabledKey) private var quickTerminal = true
     @AppStorage(TerminalAppearance.fontKey) private var fontFamily = ""
     @AppStorage(TerminalAppearance.sizeKey) private var fontSize = TerminalAppearance.defaultSize
     @AppStorage("terminalScrollback") private var scrollback = TerminalSurfaceView.scrollbackLines
@@ -78,11 +80,27 @@ struct SettingsView: View {
         @Bindable var model = model
         switch section {
         case .general:
+            group("Agents") {
+                ForEach(AgentProvider.builtIn) { p in
+                    toggle(p.displayName, p.id == AgentProvider.codex.id
+                           ? "OpenAI's coding CLI. Starts in its own terminal; C2D does not track its activity yet."
+                           : "Anthropic's coding CLI. Buddy, the Agents screen and Token Saver follow it.",
+                           Binding(get: { model.enabledProviderIDs.contains(p.id) },
+                                   set: { on in
+                                       if on { if !model.enabledProviderIDs.contains(p.id) { model.enabledProviderIDs.append(p.id) } }
+                                       else if model.enabledProviderIDs.count > 1 { model.enabledProviderIDs.removeAll { $0 == p.id } }
+                                   }))
+                    .disabled(model.enabledProviderIDs == [p.id])   // at least one agent stays on
+                }
+            }
             group("Startup and quit") {
                 toggle("Reopen last pages on launch", "Opens the projects that were open when you quit. Shells never survive a quit.", $reopenPages)
+                toggle("Reopen terminal windows on launch", "Brings back each terminal window in its last folder with fresh shells, and resumes the Claude conversation that was running in a pane (claude --resume).", $restoreTerminals)
                 toggle("Ask before quitting with running shells", "Off: quitting stops running shells without asking. The unsaved-files warning always stays.", $confirmQuit)
             }
             group("Window") {
+                toggle("Quick terminal hot key (⌃⌥T)", "From any app: brings the terminal window to the front, or opens one in the current project. Press again to hide C2D.",
+                       Binding(get: { quickTerminal }, set: { quickTerminal = $0; QuickTerminal.setEnabled($0) }))
                 toggle("Show Buddy", "The desktop pet that mirrors your agents' activity.", Binding(get: { buddy.isVisible }, set: { $0 ? buddy.show() : buddy.hide() }))
                 toggle("Developer Mode", "Shows process ids, session ids and paths. Never changes behaviour.", $model.developerMode)
             }

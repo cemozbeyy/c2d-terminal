@@ -25,6 +25,16 @@ final class TerminalPanelController: NSObject {
     /// Kernel-reported cwd / foreground command, refreshed while running (Bible Part 4 §5.2). nil = unknown.
     private(set) var context: PTYProcessContext?
     @ObservationIgnored private var contextTask: Task<Void, Never>?
+    /// Typed into the shell once it has started (⌘⇧T / launch restore: `claude --resume <id>`).
+    @ObservationIgnored var pendingInput: Data?
+    /// Who `agentActivity` is about, for labels: the launched provider, else a typed `claude`.
+    var agentName: String { agentPlan?.provider.displayName ?? "Claude" }
+    /// The Claude conversation running here, launched or typed by hand; nil when none.
+    var claudeSessionID: String? { agentPlan?.providerSessionID ?? typedClaude?.sessionID }
+    /// What the agent in this terminal is doing (launched: its hooks; typed `claude`: its session file). nil = none.
+    private(set) var agentActivity: AgentActivity?
+    /// A `claude` typed by hand here: its session id, the last activity mirrored for Buddy, and when it was written.
+    @ObservationIgnored private var typedClaude: (sessionID: String, activity: AgentActivity, written: Date)?
 
     @ObservationIgnored private unowned let app: AppModel
     @ObservationIgnored private var session: PTYSession?
@@ -125,7 +135,6 @@ final class TerminalPanelController: NSObject {
         env["TERM_PROGRAM"] = "C2DTerminal"
         env["TERM_PROGRAM_VERSION"] = app.diagnostics.appVersion
         for (k, v) in agentPlan?.environmentAdditions ?? [:] { env[k] = v }
-        for (k, v) in app.tokenSaverLevers.environment(inherited: env) { env[k] = v }   // ADR-044; user-set values win
         let size = lastGrid.cols > 0 ? TerminalSize(rows: UInt16(lastGrid.rows), columns: UInt16(lastGrid.cols)) : TerminalSize(rows: 24, columns: 80)
         let config = PTYSessionConfiguration(executable: executable, arguments: arguments, environment: env,
                                              workingDirectory: directory, initialSize: size)
@@ -154,6 +163,7 @@ final class TerminalPanelController: NSObject {
                 guard let self else { return }
                 self.started = true
                 if self.surface != nil { self.startFeeding() }
+                if let input = self.pendingInput { self.pendingInput = nil; self.write(input) }
             } catch {
                 // `observe` already mirrored `.failed` into the registry.
                 Log.pty.error("session start failed: \(String(describing: error), privacy: .public)")
@@ -176,6 +186,7 @@ final class TerminalPanelController: NSObject {
                     if let agentID { self.app.updateAgentSession(agentID) { $0.lifecycle = .running }; self.agentRecord?.lifecycle = .running }
                 case .exited(let status):
                     self.contextTask?.cancel(); self.contextTask = nil; self.context = nil
+                    self.mirrorTypedClaude(nil); self.agentActivity = nil
                     self.app.updateSession(id) {
                         $0.lifecycle = .exited; $0.endedAt = Date(); $0.pid = nil
                         if case .exited(let c) = status { $0.exitCode = c }
@@ -210,11 +221,33 @@ final class TerminalPanelController: NSObject {
                 guard let self, !Task.isCancelled else { return }
                 if ctx != self.context { self.context = ctx }
                 // A `claude` typed by hand here has no C2D launch record; Claude's own session file names its id.
-                if self.agentPlan == nil, self.app.optimizerEnabled, self.app.countTypedClaude, let pid = ctx?.foregroundPID,
-                   let entry = ClaudeSessionFile.read(pid: pid) { self.app.noteDetectedClaudeSession(entry) }
+                let entry = self.agentPlan == nil ? ctx?.foregroundPID.flatMap { ClaudeSessionFile.read(pid: $0) } : nil
+                if let entry, self.app.optimizerEnabled, self.app.countTypedClaude { self.app.noteDetectedClaudeSession(entry) }
+                if self.agentPlan == nil { self.mirrorTypedClaude(entry) }
+                let activity = self.agentPlan?.providerSessionID.flatMap { AgentActivity.read(AgentActivity.stateFile(sessionID: $0)) }
+                    ?? self.typedClaude?.activity
+                if activity != self.agentActivity { self.agentActivity = activity }
                 try? await Task.sleep(for: .milliseconds(1500))   // ponytail: polling; shell integration (OSC 7) if latency matters
             }
         }
+    }
+
+    /// Launched agents report to Buddy through hooks; a typed `claude` has none, so its own session file's status
+    /// is mirrored into the same state file (`AgentActivity.typed`). Removed when it exits. While busy the file is
+    /// rewritten every 5 min, as hooks would, so Buddy's 20-min "dead session" rule does not drop a long turn.
+    /// ponytail: no "Needs you!" for typed sessions (the session file has no waiting status we have seen).
+    private func mirrorTypedClaude(_ entry: ClaudeSessionFile.Entry?) {
+        if let old = typedClaude, old.sessionID != entry?.sessionID {
+            try? FileManager.default.removeItem(at: AgentActivity.stateFile(sessionID: old.sessionID))
+            typedClaude = nil
+        }
+        guard let entry, let next = AgentActivity.typed(previous: typedClaude?.activity, status: entry.activity) else { return }
+        let refresh = next == .working && Date().timeIntervalSince(typedClaude?.written ?? .distantPast) > 300
+        guard next != typedClaude?.activity || refresh else { return }
+        typedClaude = (entry.sessionID, next, Date())
+        guard next != .idle else { return }   // a fresh prompt is not news for Buddy
+        try? FileManager.default.createDirectory(at: AgentActivity.directory(), withIntermediateDirectories: true)
+        try? Data(next.rawValue.utf8).write(to: AgentActivity.stateFile(sessionID: entry.sessionID))
     }
 
     /// Current directory for display: "~" for home, "." for the project root, "./sub" inside it.

@@ -492,6 +492,7 @@ struct TerminalPanelView: View {
     }
 
     private var chipText: String {
+        if controller.isRunning, let a = controller.agentActivity { return "\(controller.agentName) · \(a.label)" }
         switch controller.state {
         case .running(let pid):
             let fg = controller.context?.foregroundCommand.map { " · \($0)" } ?? ""
@@ -501,7 +502,8 @@ struct TerminalPanelView: View {
     }
 
     private var chipColor: Color {
-        switch controller.state {
+        if controller.isRunning, let a = controller.agentActivity { return a.color }
+        return switch controller.state {
         case .running, .terminating: Theme.success
         case .failed: Theme.error
         case .exited(.exited(let code)): code == 0 ? Theme.textSecondary : Theme.warning
@@ -530,5 +532,15 @@ private struct PaneDragSource: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+extension AgentActivity {
+    /// Pane chip, Agents rail and live list wording.
+    var label: String {
+        switch self { case .idle: "ready"; case .working: "working"; case .waiting: "needs you"; case .done: "done" }
+    }
+    var color: Color {
+        switch self { case .idle: Theme.textSecondary; case .working: Theme.warning; case .waiting: Theme.error; case .done: Theme.success }
     }
 }

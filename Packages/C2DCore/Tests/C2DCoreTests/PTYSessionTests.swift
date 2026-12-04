@@ -172,6 +172,19 @@ func processExists(_ pid: pid_t) -> Bool { kill(pid, 0) == 0 }
         }
     }
 
+    /// ⌘⇧T / launch restore type `claude --resume <id>` the moment `start()` returns, before the login shell has drawn
+    /// a prompt. The typeahead must survive shell start-up and run. The tty echoes the typed line, so the check is the
+    /// command's *result* (42), which only appears if the shell ran it.
+    @Test func inputWrittenRightAfterStartRunsInTheLoginShell() async throws {
+        try await withSession(program("/bin/zsh", ["-l", "-i"])) { session in
+            try await session.start()
+            try await session.write(Data("echo c2d-$((6*7))\r".utf8))
+            let collector = OutputCollector(session)
+            let out = await collector.read { $0.contains("c2d-42") }
+            #expect(out.contains("c2d-42"))   // withSession ends the shell
+        }
+    }
+
     @Test func outputIsCompleteAndOrdered() async throws {
         try await withSession(sh("seq 1 500")) { session in
             try await session.start()
