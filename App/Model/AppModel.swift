@@ -123,7 +123,7 @@ final class AppModel {
     var leverCompactWindow: Int = UserDefaults.standard.integer(forKey: "tokenSaverCompactWindow") { didSet { UserDefaults.standard.set(leverCompactWindow, forKey: "tokenSaverCompactWindow") } }
     var tokenSaverLevers: TokenSaverLevers {
         guard optimizerEnabled else { return .off }
-        return TokenSaverLevers(noMCP: leverNoMCP, noSkills: leverNoSkills, compactWindow: leverCompactWindow == 0 ? nil : leverCompactWindow)
+        return TokenSaverLevers(noMCP: leverNoMCP, shortSkillList: leverNoSkills, compactWindow: leverCompactWindow == 0 ? nil : leverCompactWindow)
     }
     /// Token Saver also counts a `claude` typed by hand in a C2D terminal (id read from Claude's own session file). On by default.
     var countTypedClaude: Bool = (UserDefaults.standard.object(forKey: "tokenSaverCountTypedClaude") as? Bool) ?? true {

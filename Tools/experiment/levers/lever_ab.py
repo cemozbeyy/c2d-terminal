@@ -17,6 +17,7 @@ READ_STEER = ("When you need a file's contents, use the Read tool (with offset a
 ARMS = {
     "base": ([], {}),
     "lean": (["--strict-mcp-config", "--disable-slash-commands"], {}),
+    "lean2": (["--strict-mcp-config", "--settings", '{"skillListingBudgetFraction":0.0005}'], {}),  # = shipped lever
     "effort_low": ([], {"CLAUDE_CODE_EFFORT_LEVEL": "low"}),
     "read_steer": (["--append-system-prompt", READ_STEER], {}),
 }

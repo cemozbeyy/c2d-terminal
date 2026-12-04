@@ -7,13 +7,14 @@ import Foundation
 public struct TokenSaverLevers: Hashable, Sendable {
     /// `--strict-mcp-config` with no `--mcp-config`: no MCP servers or connectors in the session.
     public var noMCP = false
-    /// `--disable-slash-commands`: no skills or slash commands (their listing leaves the prefix).
-    public var noSkills = false
+    /// `skillListingBudgetFraction` in the launch `--settings`: the skill listing shrinks to a few names. Skills and
+    /// built-ins (/compact, /clear) stay typable. Replaced `--disable-slash-commands`, which also disabled /compact.
+    public var shortSkillList = false
     /// `CLAUDE_CODE_AUTO_COMPACT_WINDOW` in tokens; nil = Claude's default.
     public var compactWindow: Int?
 
-    public init(noMCP: Bool = false, noSkills: Bool = false, compactWindow: Int? = nil) {
-        self.noMCP = noMCP; self.noSkills = noSkills; self.compactWindow = compactWindow
+    public init(noMCP: Bool = false, shortSkillList: Bool = false, compactWindow: Int? = nil) {
+        self.noMCP = noMCP; self.shortSkillList = shortSkillList; self.compactWindow = compactWindow
     }
 
     public static let off = TokenSaverLevers()
@@ -21,7 +22,14 @@ public struct TokenSaverLevers: Hashable, Sendable {
     public static let compactWindows = [100_000, 150_000, 200_000, 300_000]
 
     public var launchArguments: [String] {
-        (noMCP ? ["--strict-mcp-config"] : []) + (noSkills ? ["--disable-slash-commands"] : [])
+        noMCP ? ["--strict-mcp-config"] : []
+    }
+
+    /// Keys merged into the launch `--settings` JSON. 0.0005 of the context window; measured 2026-12-04 (2.1.336, Haiku
+    /// probe): with no-MCP, start-up context 41.2K → 27.3K. 0 did nothing (taken as unset).
+    public static let skillListingBudgetFraction = 0.0005
+    public var settingsAdditions: [String: Double] {
+        shortSkillList ? ["skillListingBudgetFraction": Self.skillListingBudgetFraction] : [:]
     }
 
     /// Variables to add to a C2D shell. Unknown values are dropped, never passed on.

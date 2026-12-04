@@ -169,8 +169,8 @@ struct SettingsView: View {
                 toggle("Leave MCP servers out",
                        "Claude launched from C2D starts with no MCP servers or connectors. On the Mac we measured (Claude Code 2.1.336, 2026-12-04), start-up context went from 43.1K to 34.3K tokens per call; yours depends on how many servers you have. Turn off when a session needs a connector.",
                        $model.leverNoMCP)
-                toggle("Leave skills and slash commands out",
-                       "Claude launched from C2D starts without skills and without slash commands, including built-ins such as /compact, /clear and /context. On the Mac we measured, with MCP also off, start-up context went from 43.1K to 29.1K tokens per call, and a short Opus fix task (n=3 each, all passed) used 55% less. In long sessions the share is smaller, since the start-up part is fixed.",
+                toggle("Shorten the skill list",
+                       "Claude launched from C2D sees only a few skill names at start instead of every skill's description. Skills and commands such as /compact and /clear still work when you type them; Claude is less likely to pick a skill on its own. On the Mac we measured (Claude Code 2.1.336), with MCP also off, start-up context went from 41.2K to 27.3K tokens per call, and a short Opus fix task (n=3 each, all passed) used 45% less.",
                        $model.leverNoSkills)
                 row("Compact sooner", "Sets CLAUDE_CODE_AUTO_COMPACT_WINDOW in C2D shells. Every reply re-reads the whole context, so a smaller window re-reads less, but Claude summarizes older turns sooner. Savings not measured yet.") {
                     Picker("", selection: $model.leverCompactWindow) {

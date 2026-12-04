@@ -25,7 +25,7 @@ public enum AgentActivity: String, Sendable, Equatable {
     /// hook and no `permissions` (ADR-034 retired the Token Saver command rewrite and its allow rule). With a
     /// `tokenSaverHook` (Debug, opt-in, see `TokenSaverLaunchHook.decide`), one more `PostToolUse` group for Bash runs
     /// the fold helper; without one the JSON is exactly what it always was.
-    public static func hookSettings(stateFile: String, tokenSaverHook: TokenSaverLaunchHook? = nil) -> String {
+    public static func hookSettings(stateFile: String, tokenSaverHook: TokenSaverLaunchHook? = nil, extra: [String: Double] = [:]) -> String {
         let quoted = shellQuoted(stateFile)
         var hooks: [String: Any] = [:]
         for (event, activity) in events {
@@ -35,7 +35,9 @@ public enum AgentActivity: String, Sendable, Equatable {
             hooks["PostToolUse"] = (hooks["PostToolUse"] as? [[String: Any]] ?? [])
                 + [["matcher": "Bash", "hooks": [["type": "command", "command": tokenSaverHook.command, "timeout": 10]]]]
         }
-        let data = try! JSONSerialization.data(withJSONObject: ["hooks": hooks], options: [.sortedKeys])
+        var root: [String: Any] = extra   // ADR-044 levers; empty unless the user turned one on
+        root["hooks"] = hooks
+        let data = try! JSONSerialization.data(withJSONObject: root, options: [.sortedKeys])
         return String(decoding: data, as: UTF8.self)
     }
 
