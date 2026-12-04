@@ -2,8 +2,8 @@
 # Casks/c2d-terminal.rb); homebrew-cask core wants a notarized app plus notability, so that comes later.
 # Per release: bump `version`, paste the DMG digest from build/release/SHA256SUMS. Never use an unsigned build.
 cask "c2d-terminal" do
-  version "0.1.4"
-  sha256 "21d1a30baa2032a2c8b916284debc25eb1927a0709a3e99eb42981cb1bdfcf04"
+  version "0.1.5"
+  sha256 "1ed538a4f17fcaed60f77a2341c991d48c165264eeffe9b59def04678c25537a"
 
   url "https://github.com/cemozbeyy/c2d-terminal/releases/download/v#{version}/C2DTerminal-#{version}.dmg"
   name "C2D Terminal"
