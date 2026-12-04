@@ -243,7 +243,8 @@ struct SettingsView: View {
         ("⌘N", "New terminal window"), ("⌘T", "New terminal in this page"), ("⌘D / ⇧⌘D", "Split pane right / down"),
         ("⌘O", "Open project"), ("⇧⌘N", "New page"), ("⌥⌘→ / ⌥⌘←", "Next / previous page"),
         ("⌘K / ⌘P", "Search files and commands"), ("⇧⌘F", "Find in project"), ("⌘L", "Go to line"),
-        ("⌘S", "Save"), ("⇧⌘↩", "Toggle focus mode"), ("⌘1…⌘9", "Pick a terminal tab"), ("⌘,", "Settings"),
+        ("⌘S", "Save"), ("⇧⌘↩", "Toggle focus mode"), ("⌘1…⌘9", "Pick a terminal tab"), ("⇧⌘T", "Reopen closed terminal"),
+        ("⌥⌘1…⌥⌘6", "Projects, Explorer, Git, Agents, Market, Settings"), ("⇧⌘B", "Show / hide Buddy"), ("⌘B", "Toggle sidebar"), ("⌘,", "Settings"),
     ]
 
     // MARK: - Building blocks

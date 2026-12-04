@@ -23,18 +23,7 @@ struct MainWindowView: View {
     private var mainContent: some View {
         @Bindable var model = model
         return HStack(spacing: 0) {
-            NavigationRail(destination: railSelection, hasWorkspace: model.workspace != nil, agentActivity: model.agentRailActivity) { d in
-                // Explorer and Git are the workspace's left sidebar (VS Code's activity bar), not full-screen pages.
-                if d == .sourceControl, let ws = model.workspace {
-                    model.destination = .workspace
-                    ws.toggleGitPanel()
-                } else if d == .workspace, let ws = model.workspace {
-                    model.destination = .workspace
-                    ws.showSidebar(.projectExplorer)
-                } else {
-                    model.destination = d
-                }
-            }
+            NavigationRail(destination: railSelection, hasWorkspace: model.workspace != nil, agentActivity: model.agentRailActivity) { model.selectRail($0) }
             VStack(spacing: 0) {
                 TopBar()
                 content
@@ -77,7 +66,7 @@ struct NavigationRail: View {
     var body: some View {
         VStack(spacing: 4) {
             IconTile(symbol: "terminal.fill", tint: Theme.accent, size: 30).padding(.vertical, 10).accessibilityLabel("C2D Terminal")
-            ForEach(Destination.allCases.filter { $0 != .tasks }) { d in   // Tasks screen is being redesigned; tasks stay available as a workspace panel
+            ForEach(Destination.railItems) { d in
                 let enabled = (d != .workspace && d != .sourceControl) || hasWorkspace
                 let selected = destination == d
                 Button { onSelect(d) } label: {
