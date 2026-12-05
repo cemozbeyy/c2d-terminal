@@ -75,6 +75,45 @@ final class OptimizerController {
     /// Whether a Claude launch here would carry the C2D fold hook, and why not.
     var foldDecision: TokenSaverLaunchHook.Decision { app.tokenSaverHookDecision(projectPath: projectPath) }
 
+    /// One project's estimated savings in Claude sessions that ran in C2D, measured exactly as this page measures its own.
+    struct ProjectSaving: Identifiable, Sendable {
+        let path: String
+        let gain: UnifiedGain
+        var id: String { path }
+        var name: String { (path as NSString).lastPathComponent }
+    }
+    /// Every project with a Claude session C2D remembers (its launches, and sessions typed in a C2D terminal),
+    /// largest saving first; nil until read. Projects with nothing saved are left out.
+    private(set) var allProjects: [ProjectSaving]?
+    var allProjectsSaved: Int { allProjects?.reduce(0) { $0 + $1.gain.estimatedTokensSaved } ?? 0 }
+
+    /// Reads the savings of every project C2D knows a Claude session for, each with the same rules as `loadLedger`:
+    /// only sessions that ran in C2D, RTK rows only inside their time windows (one pass, each row counted once, for its
+    /// deepest project), C2D fold events by project folder. Off the main actor; nothing is written.
+    func loadAllProjects() async {
+        guard app.optimizerEnabled else { allProjects = nil; return }
+        let records = app.agentSessions.records
+        let detected = app.countTypedClaude ? app.detectedClaudeSessions : [:]
+        let paths = Set(records.map(\.projectPath) + detected.values)
+        allProjects = await Task.detached(priority: .utility) { () -> [ProjectSaving] in
+            var windows: [String: [ClosedRange<Date>]] = [:]
+            for path in paths {
+                guard case .available(let l) = ClaudeTranscriptReader.read(projectPath: path) else { continue }
+                let attr = SessionAttributor.attribute(sessions: l.sessions, agentRecords: records.filter { $0.projectPath == path },
+                                                       detectedIDs: Set(detected.filter { $0.value == path }.keys))
+                let ran = l.sessions.filter { attr[$0.id]?.ranInC2D == true }
+                guard !ran.isEmpty else { continue }
+                windows[path] = ran.compactMap { s in s.firstTimestamp.flatMap { f in s.lastTimestamp.map { f...$0 } } }
+            }
+            let rtk = RTKLedger.readByProject(windows: windows)
+            let store = (try? OptimizationStore.standardPath()).flatMap { try? OptimizationStore(path: $0) }
+            let events = await (try? store?.events(source: .live)) ?? []
+            return windows.keys.map { ProjectSaving(path: $0, gain: UnifiedGain(c2dEvents: events, rtk: rtk[$0] ?? .unavailable("not read"), projectPath: $0)) }
+                .filter { $0.gain.estimatedTokensSaved != 0 }
+                .sorted { ($0.gain.estimatedTokensSaved, $1.path) > ($1.gain.estimatedTokensSaved, $0.path) }
+        }.value
+    }
+
     /// Reads the all-projects report (C2D ledger, every project; RTK's whole history, read-only).
     func loadGlobalGain() async {
         guard app.optimizerEnabled else { globalGain = nil; return }
@@ -107,7 +146,7 @@ final class OptimizerController {
     /// Scans this project's transcript folder off the main actor (ADR-022). A no-op while the Token
     /// Optimizer switch is off (Addendum A.6.7: the whole surface can be switched off).
     func loadLedger() async {
-        guard app.optimizerEnabled else { ledger = nil; rtkHookConfigured = nil; gain = nil; globalGain = nil; replay = nil; return }
+        guard app.optimizerEnabled else { ledger = nil; rtkHookConfigured = nil; gain = nil; globalGain = nil; replay = nil; allProjects = nil; return }
         guard !ledgerLoading else { return }
         ledgerLoading = true
         defer { ledgerLoading = false }

@@ -478,6 +478,7 @@ struct OptimizerPopover: View {
         .background(Theme.panel)
         .task(id: "\(model.optimizerEnabled)\(model.tokenSaverFoldEnabled)") {
             await workspace.optimizer.loadLedger()
+            await workspace.optimizer.loadAllProjects()
         }
     }
 
@@ -486,19 +487,31 @@ struct OptimizerPopover: View {
     }
 
     /// The headline: estimated tokens kept out of Claude's context, green when there is something to show.
+    /// Leads with the total over every project that ran Claude in C2D (owner 2026-12-06), then the projects underneath;
+    /// until that is read, this page's own figure.
     @ViewBuilder private func savedCard(_ g: UnifiedGain?) -> some View {
-        let active = (g?.estimatedTokensSaved ?? 0) != 0
+        let projects = workspace.optimizer.allProjects ?? []
+        let total = projects.isEmpty ? (g?.estimatedTokensSaved ?? 0) : workspace.optimizer.allProjectsSaved
+        let active = total != 0
         let tint = active ? Theme.success : Theme.textMuted
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 Image(systemName: "leaf.fill").foregroundStyle(tint)
-                Text("Saved").font(Theme.Typography.detail).foregroundStyle(Theme.textSecondary)
+                Text(projects.count > 1 ? "Saved in all projects" : "Saved").font(Theme.Typography.detail).foregroundStyle(Theme.textSecondary)
                 if active {
                     Text("est.").font(Theme.Typography.badge).foregroundStyle(tint)
                         .padding(.horizontal, 5).background(tint.opacity(0.15), in: Capsule())
                 }
             }
-            if let g, active {
+            if active, !projects.isEmpty {
+                Text(TokenSaverFormat.count(total) + " tokens")
+                    .font(.system(size: 24, weight: .bold)).monospacedDigit().foregroundStyle(tint)
+                let rtk = projects.reduce(0) { $0 + $1.gain.rtkSavedTokens }
+                let fold = projects.reduce(0) { $0 + $1.gain.c2dSavedTokens }
+                Text("RTK \(TokenSaverFormat.count(rtk)) · C2D fold \(TokenSaverFormat.count(fold))")
+                    .font(Theme.Typography.metadata).foregroundStyle(Theme.textMuted)
+                projectBreakdown(projects)
+            } else if let g, active {
                 Text(TokenSaverFormat.count(g.estimatedTokensSaved) + " tokens")
                     .font(.system(size: 24, weight: .bold)).monospacedDigit().foregroundStyle(tint)
                 Text("RTK \(TokenSaverFormat.count(g.rtkSavedTokens)) · C2D fold \(TokenSaverFormat.count(g.c2dSavedTokens))")
@@ -514,7 +527,33 @@ struct OptimizerPopover: View {
         .padding(Theme.space3)
         .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(tint.opacity(0.25)))
-        .help("Estimated tokens kept out of Claude's context in Claude sessions that ran in C2D: bytes/4 of the output each engine removed, from each engine's own count. Not provider-reported or verified. RTK rows are matched by time to when a C2D session ran (RTK records no session), so another agent in this folder at the same time would count too. C2D fold counts are emitted; delivery to the model is not proven.")
+        .help("Estimated tokens kept out of Claude's context in Claude sessions that ran in C2D, summed over every project C2D remembers a session for: bytes/4 of the output each engine removed, from each engine's own count. Not provider-reported or verified. RTK rows are matched by time to when a C2D session ran (RTK records no session), so another agent in the same folder at the same time would count too; a command counts once, for its deepest project. C2D fold counts are emitted; delivery to the model is not proven.")
+    }
+
+    /// Per-project lines under the total: the top few inline, the rest in the hover text.
+    @ViewBuilder private func projectBreakdown(_ projects: [OptimizerController.ProjectSaving]) -> some View {
+        let shown = 3
+        let here = URL(fileURLWithPath: workspace.projectPath).standardizedFileURL.path
+        let isHere = { (p: OptimizerController.ProjectSaving) in URL(fileURLWithPath: p.path).standardizedFileURL.path == here }
+        let line = { (p: OptimizerController.ProjectSaving) in "\(p.name)\(isHere(p) ? " (this project)" : ""): \(TokenSaverFormat.count(p.gain.estimatedTokensSaved))" }
+        VStack(alignment: .leading, spacing: 1) {
+            ForEach(projects.prefix(shown)) { p in
+                HStack(spacing: 6) {
+                    Text(p.name).lineLimit(1).truncationMode(.middle)
+                        .foregroundStyle(isHere(p) ? Theme.textPrimary : Theme.textSecondary)
+                    Spacer(minLength: 6)
+                    Text(TokenSaverFormat.count(p.gain.estimatedTokensSaved)).monospacedDigit().foregroundStyle(Theme.textSecondary)
+                }
+                .font(Theme.Typography.metadata)
+                .help(p.path)
+            }
+            if projects.count > shown {
+                Text("+\(projects.count - shown) more projects")
+                    .font(Theme.Typography.metadata).foregroundStyle(Theme.textMuted)
+                    .help(projects.map(line).joined(separator: "\n"))
+            }
+        }
+        .padding(.top, 4)
     }
 }
 

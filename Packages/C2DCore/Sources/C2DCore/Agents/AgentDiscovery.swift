@@ -49,14 +49,29 @@ public enum AgentDiscovery {
     }
 
     /// PATH as the user's login shell sees it. Computed once per process; empty on failure.
+    /// Interactive login first (`-l -i`): zsh reads `~/.zshrc` only in interactive shells, and that is where nvm, fnm,
+    /// asdf and friends put `node` — a plain `-l` PATH misses it, so Claude Code's `node` hooks failed with
+    /// "node: command not found" in C2D but not in Terminal.app (whose shells are interactive login shells).
+    /// `.zshrc` may print anything, so the PATH is read between markers; plain `-l` is the fallback.
     public static func loginShellPath() -> String {
         loginPathCache.value {
             guard let shell = try? PTYSessionConfiguration.loginShell() else { return "" }
-            // Non-interactive login shell: dotfiles run, no prompt, no TTY needed.
-            let result = runSync(shell, ["-l", "-c", "printf %s \"$PATH\""], timeout: 8)
-            if case .success(let out) = result { return out.trimmingCharacters(in: .whitespacesAndNewlines) }
+            let probe = "printf '\\n\(pathMarker)%s\(pathMarker)\\n' \"$PATH\""
+            for flags in [["-l", "-i"], ["-l"]] {
+                if case .success(let out) = runSync(shell, flags + ["-c", probe], timeout: 8), let path = markedPath(in: out) { return path }
+            }
             return ""
         }
+    }
+
+    static let pathMarker = "__C2D_LOGIN_PATH__"
+
+    /// The PATH between the last pair of markers in a shell's output (dotfile chatter around it is ignored); nil when absent or empty.
+    static func markedPath(in output: String) -> String? {
+        let parts = output.components(separatedBy: pathMarker)
+        guard parts.count >= 3 else { return nil }
+        let path = parts[parts.count - 2].trimmingCharacters(in: .whitespacesAndNewlines)
+        return path.isEmpty ? nil : path
     }
 
     public enum RunResult: Sendable { case success(String), failure(String) }

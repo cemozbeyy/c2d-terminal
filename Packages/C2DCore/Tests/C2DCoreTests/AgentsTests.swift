@@ -155,6 +155,15 @@ import Testing
     @Test func loginShellPathLooksLikeAPath() {
         let path = AgentDiscovery.loginShellPath()
         #expect(path.contains("/bin"), "login PATH: \(path.prefix(80))")
+        #expect(!path.contains(AgentDiscovery.pathMarker))
+    }
+
+    @Test func markedPathIgnoresDotfileChatter() {
+        let m = AgentDiscovery.pathMarker
+        #expect(AgentDiscovery.markedPath(in: "Welcome!\nnvm loaded\n\n\(m)/a/bin:/usr/bin\(m)\n") == "/a/bin:/usr/bin")
+        #expect(AgentDiscovery.markedPath(in: "no markers here") == nil)
+        #expect(AgentDiscovery.markedPath(in: "\(m)\(m)") == nil)
+        #expect(AgentDiscovery.markedPath(in: "\(m)only one") == nil)
     }
 
     @Test func locateRejectsNonsense() {
