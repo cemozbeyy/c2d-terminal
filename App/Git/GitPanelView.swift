@@ -620,6 +620,7 @@ struct GitStatusBarItems: View {
 /// VS Code's "Select a branch or tag to checkout" quick pick: create a branch (from HEAD or from
 /// another branch) or check one out. Errors (e.g. a dirty tree refusing checkout) stay visible here.
 private struct BranchPicker: View {
+    @Environment(AppModel.self) private var model
     @Bindable var git: GitController
     @Binding var isPresented: Bool
     @State private var query = ""
@@ -629,6 +630,8 @@ private struct BranchPicker: View {
     enum Mode: Equatable { case pick, pickBase, pickDetached, name(from: String?) }
     /// Shown after a Stash & Checkout so the user knows where their changes went.
     @State private var stashNote: String?
+    /// A branch git won't check out here because another worktree holds it (VS Code offers the same way out).
+    @State private var heldElsewhere: GitBranch?
 
     private var filtered: [GitBranch] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
@@ -666,6 +669,21 @@ private struct BranchPicker: View {
                         Button("Cancel") { git.cancelBlockedCheckout() }
                     }
                     .controlSize(.small).disabled(git.isBusy)
+                }
+                .padding(.horizontal, 10).padding(.bottom, 8)
+            } else if let held = heldElsewhere, let path = held.worktreePath {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("\(held.name) is already checked out in the worktree \((path as NSString).abbreviatingWithTildeInPath). Git allows a branch in one worktree at a time.")
+                        .font(.caption).foregroundStyle(Theme.warning).fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        Button("Open Worktree") { isPresented = false; model.openProject(at: URL(fileURLWithPath: path)) }
+                        Button("Checkout Detached") {
+                            heldElsewhere = nil
+                            Task { await git.checkout(held.name, detached: true); if git.lastError == nil { isPresented = false } }
+                        }
+                        Button("Cancel") { heldElsewhere = nil }
+                    }
+                    .buttonStyle(.clickDefault).controlSize(.small).disabled(git.isBusy)
                 }
                 .padding(.horizontal, 10).padding(.bottom, 8)
             } else if let note = stashNote {
@@ -709,6 +727,8 @@ private struct BranchPicker: View {
         let detached = mode == .pickDetached
         guard detached || !b.isCurrent else { isPresented = false; return }
         stashNote = nil
+        if !detached, b.worktreePath != nil { git.cancelBlockedCheckout(); heldElsewhere = b; return }
+        heldElsewhere = nil
         Task { await git.checkout(b.name, detached: detached); if git.lastError == nil { isPresented = false } }
     }
 
@@ -738,6 +758,9 @@ private struct BranchPickerRow: View {
                     Image(systemName: "arrow.triangle.branch").font(.system(size: 11))
                     Text(branch.name).font(.system(size: 13, weight: branch.isCurrent ? .semibold : .regular))
                     if let d = branch.lastCommitDate { Text(d.formatted(.relative(presentation: .named))).font(.system(size: 11)).foregroundStyle(Theme.textMuted) }
+                    if let wt = branch.worktreePath {
+                        Text("in worktree \((wt as NSString).lastPathComponent)").font(.system(size: 11)).foregroundStyle(Theme.textMuted)
+                    }
                     Spacer()
                     if branch.isCurrent { Image(systemName: "checkmark").font(.system(size: 11)).foregroundStyle(Theme.accent) }
                 }

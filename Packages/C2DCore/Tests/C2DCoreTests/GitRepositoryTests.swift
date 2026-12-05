@@ -199,6 +199,9 @@ import Testing
         let list = try await r.repo.worktrees()
         #expect(list.count == 2 && list[0].isMain && list[0].path == r.root.path)
         #expect(list[1].branch == "wt-branch" && !list[1].isMain && list[1].path == URL(fileURLWithPath: wtPath).resolvingSymlinksInPath().path)
+        let branches = try await r.repo.branches()
+        #expect(branches.first { $0.name == "wt-branch" }?.worktreePath.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path } == list[1].path, "branch held by another worktree names it")
+        #expect(branches.first { $0.name == "main" }?.worktreePath == nil, "the current branch is not 'elsewhere'")
         let linked = try await GitRepository.discover(path: wtPath)
         #expect(linked?.isLinkedWorktree == true)
         await #expect(throws: GitError.invalidPath) { try await r.repo.addWorktree(path: wtPath, branch: "x", createBranch: true) }

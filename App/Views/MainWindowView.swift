@@ -134,6 +134,11 @@ struct TopBar: View {
                         .shadow(color: active ? .black.opacity(0.12) : .clear, radius: 1, y: 0.5)
                         .contentShape(Rectangle()).clickCursor()
                         .onTapGesture { model.showPage(page) }
+                        .contextMenu {
+                            Button("Close Project") { model.closePage(page) }
+                            Button("Close Other Projects") { model.showPage(page); model.openWorkspaces.filter { $0 !== page }.forEach(model.closePage) }
+                                .disabled(model.openWorkspaces.count < 2)
+                        }
                         .help(page.projectPath)
                     }
                 Menu {

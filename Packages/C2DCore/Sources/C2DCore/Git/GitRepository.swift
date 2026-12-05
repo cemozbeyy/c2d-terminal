@@ -104,6 +104,8 @@ public struct GitBranch: Hashable, Sendable {
     public var lastCommitDate: Date? = nil
     public var lastCommitAuthor = ""
     public var lastCommitSubject = ""
+    /// Set when the branch is checked out in another worktree; git then refuses to check it out here.
+    public var worktreePath: String? = nil
 }
 
 public struct GitCommit: Hashable, Sendable {
@@ -577,12 +579,14 @@ public actor GitRepository {
 
     public func branches() async throws -> [GitBranch] {
         // Most recently committed first, like VS Code's branch picker.
-        let out = try await run(["for-each-ref", "refs/heads", "--sort=-committerdate", "--format=%(refname:short)\u{1f}%(HEAD)\u{1f}%(upstream:short)\u{1f}%(objectname:short)\u{1f}%(committerdate:unix)\u{1f}%(authorname)\u{1f}%(subject)"]).stdout
+        let out = try await run(["for-each-ref", "refs/heads", "--sort=-committerdate", "--format=%(refname:short)\u{1f}%(HEAD)\u{1f}%(upstream:short)\u{1f}%(objectname:short)\u{1f}%(committerdate:unix)\u{1f}%(authorname)\u{1f}%(subject)\u{1f}%(worktreepath)"]).stdout
         return out.split(separator: "\n").compactMap { line in
             let p = line.split(separator: "\u{1f}", omittingEmptySubsequences: false)
-            guard p.count == 7 else { return nil }
-            return GitBranch(name: String(p[0]), isCurrent: p[1] == "*", upstream: p[2].isEmpty ? nil : String(p[2]), head: String(p[3]),
-                             lastCommitDate: TimeInterval(p[4]).map(Date.init(timeIntervalSince1970:)), lastCommitAuthor: String(p[5]), lastCommitSubject: String(p[6]))
+            guard p.count == 8 else { return nil }
+            let current = p[1] == "*"
+            return GitBranch(name: String(p[0]), isCurrent: current, upstream: p[2].isEmpty ? nil : String(p[2]), head: String(p[3]),
+                             lastCommitDate: TimeInterval(p[4]).map(Date.init(timeIntervalSince1970:)), lastCommitAuthor: String(p[5]), lastCommitSubject: String(p[6]),
+                             worktreePath: current || p[7].isEmpty ? nil : String(p[7]))
         }
     }
 
