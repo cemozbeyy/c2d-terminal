@@ -11,7 +11,8 @@ import SwiftTerm
 @Observable
 final class TerminalPanelController: NSObject {
     let panelID: PanelID
-    let projectPath: String
+    /// The page this panel lives on; changes when the terminal is moved to another page.
+    var projectPath: String
     /// When set, the panel hosts an agent CLI instead of the login shell (Bible Part 7 "managed mode").
     private(set) var agentPlan: AgentLaunchPlan?
     /// argv for the first session instead of the login shell (the Token Saver experiment runner). Used once: a later

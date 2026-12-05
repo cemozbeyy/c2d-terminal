@@ -328,6 +328,15 @@ struct PanelTab: View {
         }
         .contextMenu {
             Button("Hide (keeps session running)") { workspace.hide(panel.id) }
+            if panel.kind == .terminal {
+                let others = workspace.app.openWorkspaces.filter { $0 !== workspace }
+                Menu("Move to Page") {
+                    ForEach(others, id: \.projectPath) { page in
+                        Button(page.projectName) { workspace.moveTerminal(panel.id, to: page) }
+                    }
+                }
+                .disabled(others.isEmpty)
+            }
             Button("Close…") { workspace.requestClose(panel.id) }
         }
         .accessibilityLabel("\(title) tab\(isActive ? ", active" : "")")
