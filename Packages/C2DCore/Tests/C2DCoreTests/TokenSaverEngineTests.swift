@@ -181,6 +181,27 @@ import Testing
         #expect(RTKLedger.parseTimestamp("yesterday") == nil)
     }
 
+    @Test func rtkRowsSplitAcrossProjectsCountOnceForTheDeepestProject() throws {
+        // Rows at 2026-10-20, -21, -22, -23 10:00 UTC.
+        let path = try Self.makeRTKHistory([
+            ("git log", 1000, 100, 900, 20, "/w/app"), ("grep x", 400, 300, 100, 10, "/w/app/nested/src"),
+            ("ls", 50, 20, 30, 1, "/w/other"), ("cat f", 70, 10, 60, 2, "/w/unknown"),
+        ])
+        let all = try #require(RTKLedger.parseTimestamp("2026-10-01T00:00:00Z"))...(try #require(RTKLedger.parseTimestamp("2026-11-01T00:00:00Z")))
+        let day20 = try #require(RTKLedger.parseTimestamp("2026-10-20T09:00:00Z"))...(try #require(RTKLedger.parseTimestamp("2026-10-20T11:00:00Z")))
+        let by = RTKLedger.readByProject(path: path, windows: ["/w/app": [all], "/w/app/nested": [all], "/w/other": [day20]])
+        #expect(by["/w/app"]?.ledger?.total.savedTokens == 900, "the nested project's row is not counted again by its parent")
+        #expect(by["/w/app/nested"]?.ledger?.total.savedTokens == 100)
+        #expect(by["/w/other"]?.ledger?.total.commands == 0, "outside its session window")
+        #expect(by["/w/unknown"] == nil, "a folder with no C2D session is never read into the result")
+        // A nested project outside its window falls back to its parent when the parent's window covers the row.
+        let fallback = RTKLedger.readByProject(path: path, windows: ["/w/app": [all], "/w/app/nested": [day20]])
+        #expect(fallback["/w/app"]?.ledger?.total.savedTokens == 1000 && fallback["/w/app/nested"]?.ledger?.total.commands == 0)
+        if case .unavailable = RTKLedger.readByProject(path: "/no/such/history.db", windows: ["/w/app": [all]])["/w/app"] {} else {
+            Issue.record("missing file must be unavailable")
+        }
+    }
+
     @Test func rtkHistoryThatCannotBeTrustedIsLeftOutNotGuessed() throws {
         if case .unavailable = RTKLedger.read(path: "/no/such/history.db", projectPath: nil) {} else { Issue.record("missing file must be unavailable") }
         let odd = try Self.makeRTKHistory([("ls", 1, 1, 0, 0, "/w")], dropColumn: true)
