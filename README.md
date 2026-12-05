@@ -147,7 +147,7 @@ user agent; no system profile or identifier is sent. Turn it off in Settings
 
 ## Download
 
-**[Download C2D Terminal 0.1.6 for Mac](https://github.com/cemozbeyy/c2d-terminal/releases/download/v0.1.6/C2DTerminal-0.1.6.dmg)**: macOS 15 or later, Apple Silicon. Signed with an
+**[Download C2D Terminal 0.1.7 for Mac](https://github.com/cemozbeyy/c2d-terminal/releases/download/v0.1.7/C2DTerminal-0.1.7.dmg)**: macOS 15 or later, Apple Silicon. Signed with an
 Apple Developer ID and notarized. Open the disk image and drag C2D Terminal to Applications; updates
 arrive in the app (C2D Terminal → Check for Updates). All versions are on the
 [Releases](https://github.com/cemozbeyy/c2d-terminal/releases) page.
