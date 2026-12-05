@@ -413,6 +413,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.windows.forEach { $0.isRestorable = false }
         _ = ExtensionStore.shared   // user themes/fonts load before the first window draws
         _ = AppUpdater.shared   // starts Sparkle; it asks the user before enabling scheduled checks (no SUEnableAutomaticChecks key)
+        // The login PATH runs an interactive login shell (~0.7 s, up to its timeouts); compute it off the main thread
+        // now so a terminal launch that needs it (TerminalPanelController) finds it cached instead of waiting.
+        DispatchQueue.global(qos: .utility).async { _ = AgentDiscovery.loginShellPath() }
         #if DEBUG
         // `-c2dSparkleCheck YES`: print the updater state and exit — the headless check for the release pipeline (ADR-039).
         if UserDefaults.standard.bool(forKey: "c2dSparkleCheck") { AppUpdater.shared.runHeadlessCheck() }
