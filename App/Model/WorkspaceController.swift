@@ -238,7 +238,12 @@ final class WorkspaceController {
     @discardableResult
     func newTerminal(in group: NodeID? = nil, beside: NodeID? = nil, edge: DockEdge = .right) -> TerminalPanelController {
         let panel = Panel(kind: .terminal, title: "Terminal")
-        mutate("new terminal") { layout in
+        place(panel, in: group, beside: beside, edge: edge, what: "new terminal")
+        return terminal(for: panel.id, autoStart: true)
+    }
+
+    private func place(_ panel: Panel, in group: NodeID?, beside: NodeID? = nil, edge: DockEdge = .right, what: String) {
+        mutate(what) { layout in
             if let beside {
                 try layout.add(panel, beside: beside, edge: edge)
             } else if let group = group ?? layout.groupIDs.first {
@@ -248,7 +253,22 @@ final class WorkspaceController {
                 layout.panels[panel.id] = panel
             }
         }
-        return terminal(for: panel.id, autoStart: true)
+    }
+
+    /// Moves a terminal panel to another page with its shell still running (no restart, scrollback kept).
+    /// It lands as a tab beside the target page's first terminal; later "New session"s there start in that project.
+    func moveTerminal(_ panel: PanelID, to target: WorkspaceController) {
+        guard target !== self, let p = layout.panels[panel], p.kind == .terminal else { return }
+        // A background tab not shown yet has no controller; the target builds it from the panel's record.
+        if let t = terminals.removeValue(forKey: panel) {
+            t.projectPath = target.projectPath
+            target.terminals[panel] = t
+        }
+        mutate("move terminal to page") { try $0.close(panel) }
+        let termGroup = target.layout.visiblePanelIDs.first { target.layout.panels[$0]?.kind == .terminal }
+            .flatMap { target.layout.group(containing: $0) }
+        target.place(p, in: termGroup, what: "adopt terminal")
+        app.showPage(target)
     }
 
     /// Adds a new panel of `kind` into `group` as a tab (what the group's "+" menu offers). A terminal
