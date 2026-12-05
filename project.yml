@@ -54,7 +54,7 @@ targets:
         # it (C2D_SPARKLE_PUBLIC_KEY=…); without it Sparkle refuses updates, which is the correct unsigned behaviour.
         C2D_UPDATE_FEED_URL: https://c2dterminal.com/appcast.xml
         C2D_SPARKLE_PUBLIC_KEY: ""
-        MARKETING_VERSION: "0.1.6"
+        MARKETING_VERSION: "0.1.7"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
