@@ -16,6 +16,8 @@ private func handleEditingKey(_ event: NSEvent, view: TerminalView, controller: 
     if flags.contains(.option), !flags.contains(.command), !flags.contains(.control) {
         if key == NSLeftArrowFunctionKey { controller.disarmInterrupt(); view.send([0x1b, UInt8(ascii: "b")]); return true }
         if key == NSRightArrowFunctionKey { controller.disarmInterrupt(); view.send([0x1b, UInt8(ascii: "f")]); return true }
+        // Option is not Meta (so Option+Q types "@" on a Turkish layout); keep Option+Backspace as delete-word (ESC DEL).
+        if key == 0x7f { controller.disarmInterrupt(); view.send([0x1b, 0x7f]); return true }
     }
     if flags == .command, key == 0x7f { controller.disarmInterrupt(); view.send([0x15]); return true }
     if flags == .control, event.charactersIgnoringModifiers == "c", controller.interrupt() { return true }
@@ -28,6 +30,31 @@ private func handleEditingKey(_ event: NSEvent, view: TerminalView, controller: 
 /// typed into until something else happened to focus it. Grabbing focus on click fixes that. (`keyDown`
 /// is not `open`, so the editing shortcuts stay in the local monitor; `mouseDown` is.)
 final class FocusableTerminalView: TerminalView {
+    /// Dropping files from Finder types their shell-escaped paths, space-separated, like iTerm.
+    override init(frame: CGRect, font: NSFont?, options: TerminalOptions) {
+        super.init(frame: frame, font: font, options: options)
+        registerForDraggedTypes([.fileURL])
+    }
+    required init?(coder: NSCoder) { super.init(coder: coder) }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        sender.draggingPasteboard.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) ? .copy : []
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        guard let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
+              !urls.isEmpty else { return false }
+        send(txt: urls.map { Self.shellEscaped($0.path) }.joined(separator: " ") + " ")
+        window?.makeFirstResponder(self)
+        return true
+    }
+
+    /// Backslash-escapes shell metacharacters (iTerm style), so `My File (1).png` arrives as `My\ File\ \(1\).png`.
+    static func shellEscaped(_ path: String) -> String {
+        let special = Set(" \t\\'\"`$&|;<>()[]{}*?!#~^=%,")
+        return path.reduce(into: "") { out, ch in if special.contains(ch) { out.append("\\") }; out.append(ch) }
+    }
+
     override func mouseDown(with event: NSEvent) {
         if window?.firstResponder !== self { window?.makeFirstResponder(self) }
         super.mouseDown(with: event)
@@ -112,6 +139,8 @@ struct TerminalSurfaceView: NSViewRepresentable {
         let fresh = FocusableTerminalView(frame: NSRect(x: 0, y: 0, width: 10, height: 10), font: nil,
                                           options: TerminalOptions(scrollback: Self.effectiveScrollbackLines))
         fresh.terminalDelegate = controller
+        // SwiftTerm defaults Option to Meta, which turns Option+Q / Option+7 (Turkish "@" / "|") into ESC sequences.
+        fresh.optionAsMetaKey = false
         let controller = controller
         controller.keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak fresh] event in
             guard let fresh, event.window?.firstResponder === fresh else { return event }
