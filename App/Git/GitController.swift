@@ -354,6 +354,7 @@ final class GitController {
         g.enter(); DispatchQueue.global().async { errBox.data = err.fileHandleForReading.readDataToEndOfFile(); g.leave() }
         p.waitUntilExit()
         g.wait()
+        try? out.fileHandleForReading.close(); try? err.fileHandleForReading.close()
         if p.terminationStatus == 0 { return .message(String(decoding: outBox.data, as: UTF8.self)) }
         let reason = String(decoding: errBox.data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         return .failed(reason.isEmpty ? "the agent exited with code \(p.terminationStatus)" : String(reason.prefix(200)))

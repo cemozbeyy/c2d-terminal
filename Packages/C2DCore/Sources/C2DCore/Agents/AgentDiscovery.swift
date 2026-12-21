@@ -134,7 +134,8 @@ private extension FileHandle {
         private var data = Data()
         init(_ fh: FileHandle) {
             group.enter()
-            DispatchQueue.global(qos: .utility).async { self.data = fh.readDataToEndOfFile(); self.group.leave() }
+            // Close explicitly: dealloc alone left the fd open (2 fds leaked per call, 2026-12-20).
+            DispatchQueue.global(qos: .utility).async { self.data = fh.readDataToEndOfFile(); try? fh.close(); self.group.leave() }
         }
         func wait() -> Data { group.wait(); return data }
     }
