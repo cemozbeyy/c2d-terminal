@@ -51,6 +51,14 @@ import Testing
         #expect(PTYSessionConfiguration.inheritedEnvironment(term: "dumb")["TERM"] == "dumb")
     }
 
+    @Test func missingLocaleGetsUTF8Lang() {
+        let has: (String) -> Bool = { $0 == "tr_TR.UTF-8" }
+        #expect(PTYSessionConfiguration.withUTF8Locale([:], localeID: "tr_TR", localeExists: has)["LANG"] == "tr_TR.UTF-8")
+        #expect(PTYSessionConfiguration.withUTF8Locale([:], localeID: "en_TR", localeExists: has)["LANG"] == "en_US.UTF-8")
+        #expect(PTYSessionConfiguration.withUTF8Locale(["LANG": "C"], localeID: "tr_TR", localeExists: has)["LANG"] == "C")
+        #expect(PTYSessionConfiguration.withUTF8Locale(["LC_ALL": "C"], localeID: "tr_TR", localeExists: has)["LANG"] == nil)
+    }
+
     @Test func inheritedEnvironmentDropsClaudeSessionMarkers() {
         setenv("CLAUDECODE", "1", 1); setenv("CLAUDE_CODE_CHILD_SESSION", "1", 1); setenv("CLAUDE_CONFIG_DIR", "/tmp/c2d-test", 1)
         defer { unsetenv("CLAUDECODE"); unsetenv("CLAUDE_CODE_CHILD_SESSION"); unsetenv("CLAUDE_CONFIG_DIR") }

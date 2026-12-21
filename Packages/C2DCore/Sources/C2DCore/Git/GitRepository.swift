@@ -723,7 +723,13 @@ public actor GitRepository {
         Log.git.debug("git \(args.first ?? "", privacy: .public)")
         return try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                do { try process.run() } catch { continuation.resume(throwing: GitError.gitUnavailable); return }
+                do { try process.run() } catch {
+                    for p in [out, err] + (inPipe.map { [$0] } ?? []) { try? p.fileHandleForReading.close(); try? p.fileHandleForWriting.close() }
+                    // git exists but would not start (e.g. too many open files): say why instead of "not found".
+                    let launchFailed = GitError.commandFailed(code: -1, stderr: "could not start git: \(error.localizedDescription)")
+                    continuation.resume(throwing: access(process.executableURL?.path ?? "", X_OK) == 0 ? launchFailed : GitError.gitUnavailable)
+                    return
+                }
                 // Feed stdin off this thread so a patch larger than the pipe buffer can't wedge the read below.
                 if let inPipe, let input {
                     DispatchQueue.global(qos: .utility).async {
@@ -738,6 +744,9 @@ public actor GitRepository {
                 DispatchQueue.global(qos: .utility).async { errBox.data = err.fileHandleForReading.readDataToEndOfFile(); group.leave() }
                 let outData = out.fileHandleForReading.readDataToEndOfFile()
                 group.wait()
+                // Close explicitly: dealloc alone left both read ends open, ~2 fds per git call, until the app
+                // hit its fd limit and every git spawn failed as "git executable not found" (2026-12-20).
+                try? out.fileHandleForReading.close(); try? err.fileHandleForReading.close()
                 process.waitUntilExit()
                 Log.git.debug("git \(args.first ?? "", privacy: .public) exit=\(process.terminationStatus, privacy: .public)")
                 continuation.resume(returning: (outData, errBox.data, process.terminationStatus))

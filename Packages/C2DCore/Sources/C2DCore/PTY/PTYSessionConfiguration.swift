@@ -86,6 +86,18 @@ public struct PTYSessionConfiguration: Sendable {
     public static func inheritedEnvironment(term: String = "xterm-256color") -> [String: String] {
         var env = ProcessInfo.processInfo.environment.filter { !($0.key == "CLAUDECODE" || $0.key.hasPrefix("CLAUDE_CODE_")) }
         env["TERM"] = term
+        return withUTF8Locale(env)
+    }
+
+    /// A Finder-launched app has no LANG, so tools in the PTY fall back to the C locale; pbcopy (used by
+    /// Claude Code to copy) then reads UTF-8 as MacRoman ("taşı" → "ta≈üƒ±"). Like Terminal.app, set LANG
+    /// to the user's locale in UTF-8 when nothing locale-related is set; en_US.UTF-8 if that locale is missing.
+    static func withUTF8Locale(_ env: [String: String], localeID: String = Locale.current.identifier,
+                               localeExists: (String) -> Bool = { FileManager.default.fileExists(atPath: "/usr/share/locale/" + $0) }) -> [String: String] {
+        guard env["LANG"] == nil, env["LC_ALL"] == nil, env["LC_CTYPE"] == nil else { return env }
+        var env = env
+        let preferred = localeID.split(separator: "@").first.map(String.init) ?? localeID
+        env["LANG"] = localeExists(preferred + ".UTF-8") ? preferred + ".UTF-8" : "en_US.UTF-8"
         return env
     }
 
