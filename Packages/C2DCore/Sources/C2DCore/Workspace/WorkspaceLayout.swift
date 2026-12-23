@@ -200,6 +200,15 @@ public struct WorkspaceLayout: Hashable, Codable, Sendable {
     public mutating func move(_ panel: PanelID, toGroup group: NodeID, index: Int? = nil) throws(LayoutError) {
         guard panels[panel] != nil else { throw LayoutError.unknownPanel(panel) }
         guard root.groupIDs.contains(group) else { throw LayoutError.unknownGroup(group) }
+        // Same group: reorder in place. Detaching a lone panel would prune the group it is about to return to.
+        if self.group(containing: panel) == group {
+            root = Self.mapGroup(root, group) { panels, _ in
+                var p = panels.filter { $0 != panel }
+                p.insert(panel, at: min(index ?? p.count, p.count))
+                return (p, panel)
+            }
+            return
+        }
         detach(panel)
         guard root.groupIDs.contains(group) else {
             // The source group was the only one and got pruned; put the panel back in a fresh root.

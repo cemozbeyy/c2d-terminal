@@ -210,9 +210,9 @@ struct PanelGroupView: View {
 
     private var tabBar: some View {
         HStack(spacing: 4) {
-            ForEach(panels, id: \.self) { id in
+            ForEach(Array(panels.enumerated()), id: \.element) { index, id in
                 if let panel = workspace.layout.panels[id] {
-                    PanelTab(panel: panel, title: tabTitle(panel), isActive: id == active, workspace: workspace)
+                    PanelTab(panel: panel, title: tabTitle(panel), isActive: id == active, groupID: groupID, index: index, workspace: workspace)
                 }
             }
             Spacer(minLength: 0)
@@ -307,7 +307,10 @@ struct PanelTab: View {
     let panel: Panel
     let title: String
     let isActive: Bool
+    let groupID: NodeID
+    let index: Int
     let workspace: WorkspaceController
+    @State private var targeted = false
 
     var body: some View {
         let style = PanelKindStyle.style(for: panel.kind.rawValue)
@@ -325,6 +328,18 @@ struct PanelTab: View {
         .onDrag {
             workspace.draggingPanel = panel.id
             return NSItemProvider(object: (dragPrefix + panel.id.rawValue) as NSString)
+        }
+        // A dropped tab takes this tab's place; dropping on the empty bar still appends.
+        .dropDestination(for: String.self) { items, _ in
+            guard let id = PanelGroupView.panelID(from: items) else { return false }
+            if id != panel.id { workspace.move(id, toGroup: groupID, index: index) }
+            workspace.draggingPanel = nil
+            return true
+        } isTargeted: { targeted = $0 }
+        .overlay {
+            if targeted, workspace.draggingPanel != panel.id {
+                RoundedRectangle(cornerRadius: Theme.controlRadius).strokeBorder(Theme.accent, lineWidth: 2).allowsHitTesting(false)
+            }
         }
         .contextMenu {
             Button("Hide (keeps session running)") { workspace.hide(panel.id) }
