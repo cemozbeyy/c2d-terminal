@@ -124,6 +124,24 @@ private func twoGroups() -> (WorkspaceLayout, Panel, Panel, NodeID, NodeID) {
         #expect(layout.visiblePanelIDs == [p3.id, p1.id])
     }
 
+    @Test func moveWithinOwnGroupReordersInPlace() throws {
+        let p = (1...3).map { Panel(kind: .terminal, title: "\($0)") }, ids = p.map(\.id)
+        let g = NodeID("g")
+        let start = WorkspaceLayout(name: "t", root: .group(id: g, panels: ids, active: ids[0]), panels: p)
+        var right = start
+        try right.move(ids[0], toGroup: g, index: 1)
+        #expect(right.visiblePanelIDs == [ids[1], ids[0], ids[2]])
+        var left = start
+        try left.move(ids[2], toGroup: g, index: 0)
+        #expect(left.visiblePanelIDs == [ids[2], ids[0], ids[1]])
+        #expect(left.activePanel(in: g) == ids[2])
+
+        var (layout, a, _, ga, _) = twoGroups()
+        let before = layout
+        try layout.move(a.id, toGroup: ga)
+        #expect(layout == before, "a lone tab dropped on its own group must not discard the other groups")
+    }
+
     @Test func focusModeKeepsTreeIntact() throws {
         var (layout, a, _, ga, _) = twoGroups()
         let before = layout.root
