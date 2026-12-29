@@ -142,6 +142,35 @@ private func twoGroups() -> (WorkspaceLayout, Panel, Panel, NodeID, NodeID) {
         #expect(layout == before, "a lone tab dropped on its own group must not discard the other groups")
     }
 
+    @Test func hiddenSidebarReturnsFullHeightAtItsOldWidth() throws {
+        let e = Panel(kind: .projectExplorer), t1 = Panel(kind: .terminal), t2 = Panel(kind: .terminal)
+        func g(_ p: Panel) -> LayoutNode { .group(id: NodeID("g" + p.id.rawValue), panels: [p.id], active: p.id) }
+        let stack = LayoutNode.split(id: NodeID("v"), orientation: .vertical, children: [g(t1), g(t2)], weights: [0.7, 0.3])
+        var layout = WorkspaceLayout(name: "t", root: .split(id: NodeID("h"), orientation: .horizontal, children: [g(e), stack], weights: [0.3, 0.9]), panels: [e, t1, t2])
+        try layout.hide(e.id)
+        #expect(layout.root == stack, "terminals take the whole workspace")
+        layout.dockSidebar(e)
+        guard case .split(_, .horizontal, let c, let w) = layout.root else { Issue.record("no split"); return }
+        #expect(c.count == 2 && c[0].panelIDs == [e.id] && c[1] == stack, "full height, terminals untouched")
+        #expect(abs(w[0] / (w[0] + w[1]) - 0.25) < 1e-9)
+        #expect(layout.hidden.isEmpty)
+    }
+
+    @Test func sidebarDocksIntoRowAndEmptyLayout() throws {
+        var (row, a, b, _, _) = twoGroups()
+        let e = Panel(kind: .projectExplorer)
+        row.dockSidebar(e)
+        guard case .split(_, _, let c, let w) = row.root else { Issue.record("no split"); return }
+        #expect(c.map(\.panelIDs) == [[e.id], [a.id], [b.id]])
+        #expect(abs(w[0] / w.reduce(0, +) - 0.2) < 1e-9 && abs(w[1] / w[2] - 1.5) < 1e-9)
+
+        var only = WorkspaceLayout(name: "t", root: .group(id: NodeID("g"), panels: [e.id], active: e.id), panels: [e])
+        try only.hide(e.id)
+        only.dockSidebar(e)
+        #expect(only.root.panelIDs == [e.id])
+        if case .group = only.root {} else { Issue.record("empty group must not stay beside the sidebar") }
+    }
+
     @Test func focusModeKeepsTreeIntact() throws {
         var (layout, a, _, ga, _) = twoGroups()
         let before = layout.root

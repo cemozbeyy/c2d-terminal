@@ -241,8 +241,32 @@ public struct WorkspaceLayout: Hashable, Codable, Sendable {
     public mutating func hide(_ panel: PanelID) throws(LayoutError) {
         guard panels[panel] != nil else { throw LayoutError.unknownPanel(panel) }
         guard !hidden.contains(panel) else { return }
+        if case .split(_, .horizontal, let children, let weights) = root, children.first?.panelIDs == [panel] {
+            panels[panel]?.attributes[Self.sidebarShareKey] = String(weights[0] / weights.reduce(0, +))
+        }
         detach(panel)
         hidden.append(panel)
+    }
+
+    private static let sidebarShareKey = "sidebarShare"
+
+    /// Docks a new or hidden panel as a full-height column at the far left of the whole workspace, at the width it
+    /// had when it was hidden there. The other panels keep their relative sizes.
+    public mutating func dockSidebar(_ panel: Panel) {
+        let id = panel.id
+        if panels[id] == nil { panels[id] = panel }
+        let share = min(max(panels[id]?.attributes[Self.sidebarShareKey].flatMap(Double.init) ?? 0.2, 0.05), 0.6)
+        hidden.removeAll { $0 == id }
+        detach(id)
+        let column = LayoutNode.group(id: NodeID(), panels: [id], active: id)
+        if root.panelIDs.isEmpty {
+            root = column
+        } else if case .split(let sid, .horizontal, let children, let weights) = root {
+            root = .split(id: sid, orientation: .horizontal, children: [column] + children,
+                          weights: [weights.reduce(0, +) * share / (1 - share)] + weights)
+        } else {
+            root = .split(id: NodeID(), orientation: .horizontal, children: [column, root], weights: [share, 1 - share])
+        }
     }
 
     /// Returns a hidden panel to `group`, or to the first group when its old home is gone.
