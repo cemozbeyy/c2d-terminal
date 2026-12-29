@@ -48,20 +48,28 @@ public enum AgentDiscovery {
         }
     }
 
-    /// PATH as the user's login shell sees it. Computed once per process; empty on failure.
+    /// PATH as the user's login shell sees it, cached; empty on failure.
     /// Interactive login first (`-l -i`): zsh reads `~/.zshrc` only in interactive shells, and that is where nvm, fnm,
     /// asdf and friends put `node` — a plain `-l` PATH misses it, so Claude Code's `node` hooks failed with
     /// "node: command not found" in C2D but not in Terminal.app (whose shells are interactive login shells).
-    /// `.zshrc` may print anything, so the PATH is read between markers; plain `-l` is the fallback.
+    /// `.zshrc` may print anything, so the PATH is read between markers; plain `-l` is the fallback,
+    /// used only until a background retry of the interactive shell succeeds (see `LoginPathCache`).
     public static func loginShellPath() -> String {
-        loginPathCache.value {
-            guard let shell = try? PTYSessionConfiguration.loginShell() else { return "" }
-            let probe = "printf '\\n\(pathMarker)%s\(pathMarker)\\n' \"$PATH\""
-            for flags in [["-l", "-i"], ["-l"]] {
-                if case .success(let out) = runSync(shell, flags + ["-c", probe], timeout: 8), let path = markedPath(in: out) { return path }
-            }
-            return ""
+        loginPathCache.value(interactive: { probeLoginPath(["-l", "-i"], timeout: $0) },
+                             fallback: { probeLoginPath(["-l"], timeout: 8) ?? "" })
+    }
+
+    private static func probeLoginPath(_ flags: [String], timeout: TimeInterval) -> String? {
+        guard let shell = try? PTYSessionConfiguration.loginShell() else { return nil }
+        let probe = "printf '\\n\(pathMarker)%s\(pathMarker)\\n' \"$PATH\""
+        switch runSync(shell, flags + ["-c", probe], timeout: timeout) {
+        case .success(let out):
+            if let path = markedPath(in: out) { return path }
+            Log.agents.notice("login PATH probe \(flags.joined(separator: " "), privacy: .public): no PATH in output")
+        case .failure(let reason):
+            Log.agents.notice("login PATH probe \(flags.joined(separator: " "), privacy: .public) failed: \(reason, privacy: .private)")
         }
+        return nil
     }
 
     static let pathMarker = "__C2D_LOGIN_PATH__"
@@ -116,14 +124,32 @@ public enum AgentDiscovery {
     }
 }
 
-/// Process-lifetime cache for one string.
-private final class LoginPathCache: @unchecked Sendable {
+/// Keeps the interactive shell's PATH for the process lifetime, but a fallback only until a retry succeeds: opened at
+/// login, the app probed a shell slowed by boot load, timed out, and every agent for days ran without `node` (2026-12-29).
+/// Retries run in the background with a longer timeout, one at a time, because agent launches call this on the main thread.
+final class LoginPathCache: @unchecked Sendable {
     private let lock = NSLock()
     private var cached: String?
-    func value(_ compute: () -> String) -> String {
+    private var isFallback = false
+    private var retrying = false
+
+    func value(interactive: @escaping @Sendable (_ timeout: TimeInterval) -> String?, fallback: () -> String) -> String {
         lock.lock(); defer { lock.unlock() }
-        if let cached { return cached }
-        let v = compute(); cached = v; return v
+        if cached == nil {
+            cached = interactive(8)
+            if cached == nil { cached = fallback(); isFallback = true }
+        }
+        if isFallback, !retrying {
+            retrying = true
+            DispatchQueue.global(qos: .utility).async { [self] in
+                let path = interactive(60)
+                lock.withLock {
+                    retrying = false
+                    if let path { cached = path; isFallback = false }
+                }
+            }
+        }
+        return cached ?? ""
     }
 }
 
