@@ -3,17 +3,17 @@
     <channel>
         <title>C2DTerminal</title>
         <item>
-            <title>0.1.8</title>
-            <pubDate>Mon, 21 Dec 2026 16:18:18 +0300</pubDate>
+            <title>0.1.9</title>
+            <pubDate>Wed, 23 Dec 2026 22:48:28 +0300</pubDate>
             <link>https://c2dterminal.com/changelog</link>
-            <sparkle:version>191</sparkle:version>
-            <sparkle:shortVersionString>0.1.8</sparkle:shortVersionString>
+            <sparkle:version>195</sparkle:version>
+            <sparkle:shortVersionString>0.1.9</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/cemozbeyy/c2d-terminal/releases/download/v0.1.8/C2DTerminal-0.1.8.zip" length="4795518" type="application/octet-stream" sparkle:edSignature="FvxDQR19SBCQjUQYzt9+jm/DkTnv/OzS/iFhvGzUkE4UPz1XBmQTD+wrDNUijjQegnZCh+uaW6pEovD/+bsLBA=="/>
+            <enclosure url="https://github.com/cemozbeyy/c2d-terminal/releases/download/v0.1.9/C2DTerminal-0.1.9.zip" length="4799068" type="application/octet-stream" sparkle:edSignature="wIXjpwsCZ6K2xN4YDdLmrK1Tm1Zwv8RqgOGDH21sKHxfvqGABDc5jfEWTCYlKThlSKg+1cL6K6uqBVmCy3S9DA=="/>
             <sparkle:deltas>
-                <enclosure url="https://github.com/cemozbeyy/c2d-terminal/releases/download/v0.1.8/C2DTerminal191-182.delta" sparkle:deltaFrom="182" length="422246" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="8qPCbVzQUQimhtH7E99SRt/8+5IFxb/7O1zlNNvYAw9Q7GUspCysrGSE194enafXWEyAm0R3i2QVjk3l1K8RAQ=="/>
-                <enclosure url="https://github.com/cemozbeyy/c2d-terminal/releases/download/v0.1.8/C2DTerminal191-178.delta" sparkle:deltaFrom="178" length="464702" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="AV7ExFl2yAaApOiE6XYCsqv+iKiAx0bXdURMw6Y6nvj6I3S2VJHJud9vp4eiiPpuEak0sMieOYUQxPSfgLr3Ag=="/>
+                <enclosure url="https://github.com/cemozbeyy/c2d-terminal/releases/download/v0.1.9/C2DTerminal195-191.delta" sparkle:deltaFrom="191" length="324850" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="oJYeRaUKp+PYaTt9R9WZVGwkYGSGCXbA34Irabm+kl+rlTi/sukKnnUpXQmt57NqLaWt6YnbjolxGWDbyGlQAQ=="/>
+                <enclosure url="https://github.com/cemozbeyy/c2d-terminal/releases/download/v0.1.9/C2DTerminal195-182.delta" sparkle:deltaFrom="182" length="436858" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976464" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="4jXooqZxtXcYx6NR4ndOwsqyKZyjAqIuxJNhdbNsrWhA0Ljq62j+foq69YT47TpdlguW6te4tXosJkxNRnQxCA=="/>
             </sparkle:deltas>
         </item>
     </channel>
