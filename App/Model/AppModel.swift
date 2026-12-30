@@ -574,6 +574,11 @@ final class AppModel {
                 ws.toggleExplorer(); try? await Task.sleep(for: .milliseconds(300))
                 let afterHide = visExplorers()
                 debugTrace("explorerToggle: before=\(before) afterShow=\(afterShow) afterHide=\(afterHide)")
+                // What rail clicks send: open, hide, and from another screen only come back.
+                @MainActor func rail(_ d: Destination) async -> String { self.selectRail(d); try? await Task.sleep(for: .milliseconds(300)); return ws.sidebarOnScreen?.rawValue ?? "none" }
+                var steps: [String] = []
+                for d in [Destination.workspace, .workspace, .sourceControl, .workspace, .sourceControl, .sourceControl, .workspace, .settings, .workspace] { steps.append("\(d)→" + (await rail(d))) }
+                debugTrace("railToggle: \(steps.joined(separator: " ")) terminals=\(ws.terminals.values.filter(\.isRunning).count)")
             }
         }
         // `-c2dCtrlCCheck YES`: double Ctrl-C ends an idle shell but never one with a foreground command.
@@ -1104,8 +1109,13 @@ final class AppModel {
 
     /// Shows the page after/before the current one (wraps around).
     /// A left-rail click (or ⌥⌘1…). Explorer and Git are the workspace's left sidebar (VS Code's activity bar), not full-screen pages.
+    /// Clicking the one already on screen hides it, so the terminals get the full width.
     func selectRail(_ d: Destination) {
-        if d == .sourceControl, let ws = workspace {
+        let inWorkspace = destination == .workspace || destination == .sourceControl
+        let sidebar: PanelKind? = d == .workspace ? .projectExplorer : d == .sourceControl ? .gitChanges : nil
+        if inWorkspace, let sidebar, let ws = workspace, let open = ws.onScreenPanel(sidebar) {
+            ws.hide(open)
+        } else if d == .sourceControl, let ws = workspace {
             destination = .workspace
             ws.toggleGitPanel()
         } else if d == .workspace, let ws = workspace {

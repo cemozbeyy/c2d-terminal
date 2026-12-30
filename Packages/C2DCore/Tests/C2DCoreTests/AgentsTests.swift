@@ -158,6 +158,20 @@ import Testing
         #expect(!path.contains(AgentDiscovery.pathMarker))
     }
 
+    /// A slow `.zshrc` at login must not leave agents on the PATH without `node` until the app quits.
+    @Test func fallbackLoginPathIsReplacedOnceTheInteractiveShellAnswers() async throws {
+        let cache = LoginPathCache()
+        let slowShell: @Sendable (TimeInterval) -> String? = { $0 > 8 ? "/nvm/bin:/usr/bin" : nil }
+        #expect(cache.value(interactive: slowShell, fallback: { "/usr/bin" }) == "/usr/bin")
+        var path = ""
+        for _ in 0..<250 where path != "/nvm/bin:/usr/bin" {
+            try await Task.sleep(for: .milliseconds(20))
+            path = cache.value(interactive: slowShell, fallback: { "/usr/bin" })
+        }
+        #expect(path == "/nvm/bin:/usr/bin")
+        #expect(cache.value(interactive: { _ in nil }, fallback: { "" }) == path, "a good PATH is kept")
+    }
+
     @Test func markedPathIgnoresDotfileChatter() {
         let m = AgentDiscovery.pathMarker
         #expect(AgentDiscovery.markedPath(in: "Welcome!\nnvm loaded\n\n\(m)/a/bin:/usr/bin\(m)\n") == "/a/bin:/usr/bin")

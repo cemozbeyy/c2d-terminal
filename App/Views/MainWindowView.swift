@@ -37,10 +37,10 @@ struct MainWindowView: View {
         .scrollContentBackground(.hidden)
     }
 
-    /// In the workspace the rail follows the sidebar: Git while Changes is showing, Explorer otherwise.
-    private var railSelection: Destination {
+    /// In the workspace the rail follows the sidebar: Explorer or Git while on screen, nothing while it is hidden.
+    private var railSelection: Destination? {
         guard model.destination == .workspace || model.destination == .sourceControl, let ws = model.workspace else { return model.destination }
-        return ws.sidebarShowsChanges ? .sourceControl : .workspace
+        return ws.sidebarOnScreen.map { $0 == .gitChanges ? .sourceControl : .workspace }
     }
 
     @ViewBuilder private var content: some View {
@@ -57,7 +57,7 @@ struct MainWindowView: View {
 }
 
 struct NavigationRail: View {
-    let destination: Destination
+    let destination: Destination?
     let hasWorkspace: Bool
     /// Most urgent live agent state, shown as a dot on Agents (needs you / done / working).
     var agentActivity: AgentActivity? = nil

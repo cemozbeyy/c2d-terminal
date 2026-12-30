@@ -134,7 +134,6 @@ final class WorkspaceController {
 
     /// Source Control as a left sidebar block (not a full-screen view): reveals a Git changes panel
     /// docked on the left, next to the editor — the way VS Code shows it.
-    /// Repeated clicks keep it there (VS Code's activity bar), they never hide it.
     func toggleGitPanel() {
         showSidebar(.gitChanges)
         Task { await git.refresh() }
@@ -143,16 +142,24 @@ final class WorkspaceController {
     /// The rail's Explorer / Git items: bring that sidebar forward, flipping the other one in place, or dock it.
     func showSidebar(_ kind: PanelKind) {
         if let visible = layout.visiblePanelIDs.first(where: { layout.panels[$0]?.kind == kind }) {
+            if layout.maximizedGroup != nil, layout.maximizedGroup != layout.group(containing: visible) { exitFocusMode() }
             activate(visible)
         } else if !flipVisibleSidebar(to: kind) {
             toggleDockedPanel(kind, title: Self.defaultTitle(for: kind))
         }
     }
 
-    /// Which sidebar the rail highlights: Source Control only while it is on screen without an Explorer.
-    var sidebarShowsChanges: Bool {
-        let kinds = layout.visiblePanelIDs.compactMap { layout.panels[$0]?.kind }
-        return kinds.contains(.gitChanges) && !kinds.contains(.projectExplorer)
+    /// The panel of `kind` the user can see right now: front tab of its group, not covered by Focus Mode.
+    func onScreenPanel(_ kind: PanelKind) -> PanelID? {
+        layout.visiblePanelIDs.first { id in
+            guard layout.panels[id]?.kind == kind, let g = layout.group(containing: id) else { return false }
+            return layout.activePanel(in: g) == id && (layout.maximizedGroup == nil || layout.maximizedGroup == g)
+        }
+    }
+
+    /// Which sidebar the rail highlights; nil while neither is on screen.
+    var sidebarOnScreen: PanelKind? {
+        [.projectExplorer, .gitChanges].first { onScreenPanel($0) != nil }
     }
 
     /// When `kind` is not on screen but the other sidebar kind is, flips that panel in place instead of
@@ -178,22 +185,11 @@ final class WorkspaceController {
 
     private func toggleDockedPanel(_ kind: PanelKind, title: String) {
         if let visible = layout.visiblePanelIDs.first(where: { layout.panels[$0]?.kind == kind }) { hide(visible); return }
-        // A hidden sidebar comes back docked on the far left, not as a tab in whatever group is first.
-        if let hidden = layout.hidden.first(where: { layout.panels[$0]?.kind == kind }) {
-            mutate("restore \(kind.rawValue)") { layout in
-                let leftmost = layout.groupIDs.first
-                try layout.restore(hidden)
-                if let leftmost { try layout.move(hidden, beside: leftmost, edge: .left) }
-            }
-            return
-        }
-        let panel = Panel(kind: kind, title: title)
+        // A hidden sidebar comes back as a full-height column on the far left, at its old width.
+        let hidden = layout.hidden.compactMap { layout.panels[$0] }.first { $0.kind == kind }
         mutate("show \(kind.rawValue)") { layout in
-            if let leftmost = layout.groupIDs.first {
-                try layout.add(panel, beside: leftmost, edge: .left)
-            } else {
-                layout.root = .group(id: NodeID(), panels: [panel.id], active: panel.id); layout.panels[panel.id] = panel
-            }
+            layout.exitFocusMode()
+            layout.dockSidebar(hidden ?? Panel(kind: kind, title: title))
         }
     }
 
